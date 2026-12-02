@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compound Interest Calculator</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #1d2433;
+    --muted: #6b7488;
+    --accent: #3b5bdb;
+    --accent2: #f08c00;
+    --accent3: #2f9e44;
+    --tile: #eef1fb;
+    --border: #d9deec;
+    --err: #e03131;
+    --note-bg: #fff8e6;
+    --note-border: #f0c14b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151d;
+      --card: #1b2030;
+      --text: #e8ebf5;
+      --muted: #98a1b8;
+      --accent: #7c93ff;
+      --accent2: #ffa94d;
+      --accent3: #51cf66;
+      --tile: #252b40;
+      --border: #333a54;
+      --err: #ff8787;
+      --note-bg: #332b12;
+      --note-border: #8a7125;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .card {
+    width: 100%;
+    max-width: 700px;
+    height: fit-content;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.08);
+  }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; }
+  h2 { font-size: 1.05rem; margin: 24px 0 10px; }
+  .sub { color: var(--muted); font-size: .9rem; margin-bottom: 22px; }
+  label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: 5px; }
+  input, select {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--text);
+    min-width: 0;
+  }
+  input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field { margin-bottom: 14px; }
+  .error { color: var(--err); font-size: .9rem; min-height: 1.3em; margin-bottom: 6px; }
+  .main { background: var(--tile); border-radius: 12px; padding: 20px; text-align: center; }
+  .lbl { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .main .big { font-size: 2.4rem; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 4px; word-break: break-word; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+  .tile { background: var(--tile); border-radius: 12px; padding: 14px; }
+  .tile .val { font-size: 1.15rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; word-break: break-word; }
+  .bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin-top: 16px; background: var(--tile); }
+  .bar span { display: block; height: 100%; }
+  .legend { display: flex; justify-content: space-between; gap: 10px; font-size: .8rem; color: var(--muted); margin-top: 6px; flex-wrap: wrap; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+  .scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; max-height: 420px; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
+  th, td { padding: 9px 12px; text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { position: sticky; top: 0; background: var(--tile); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  tbody tr:nth-child(even) { background: var(--tile); }
+  tbody td:last-child { font-weight: 600; }
+  .note {
+    margin-top: 20px;
+    padding: 14px 16px;
+    background: var(--note-bg);
+    border: 1px solid var(--note-border);
+    border-radius: 10px;
+    font-size: .85rem;
+    line-height: 1.5;
+  }
+  .note b { display: block; margin-bottom: 4px; }
+  .hidden { display: none; }
+  @media (max-width: 520px) {
+    .card { padding: 20px; }
+    .main .big { font-size: 1.9rem; }
+    .grid, .row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Compound Interest Calculator</h1>
+  <div class="sub">Project how savings grow with monthly compounding and a deposit at the end of every month.</div>
+
+  <div class="row">
+    <div class="field">
+      <label for="initial">Initial balance</label>
+      <input type="number" id="initial" min="0" step="any" inputmode="decimal" value="10000">
+    </div>
+    <div class="field">
+      <label for="monthly">Monthly contribution</label>
+      <input type="number" id="monthly" min="0" step="any" inputmode="decimal" value="500">
+    </div>
+  </div>
+  <div class="row">
+    <div class="field">
+      <label for="rate">Annual nominal interest rate (%)</label>
+      <input type="number" id="rate" min="0" step="any" inputmode="decimal" value="7">
+    </div>
+    <div class="field">
+      <label for="years">Number of years</label>
+      <input type="number" id="years" min="0" step="any" inputmode="decimal" value="20">
+    </div>
+  </div>
+  <div class="field">
+    <label for="currency">Currency</label>
+    <select id="currency">
+      <option value="USD">US dollar (USD)</option>
+      <option value="INR">Indian rupee (INR)</option>
+      <option value="EUR">Euro (EUR)</option>
+      <option value="GBP">British pound (GBP)</option>
+      <option value="JPY">Japanese yen (JPY)</option>
+    </select>
+  </div>
+
+  <div class="error" id="error" role="alert"></div>
+
+  <div id="results" class="hidden">
+    <div class="main">
+      <div class="lbl">Projected balance</div>
+      <div class="big" id="finalBal">—</div>
+    </div>
+    <div class="grid">
+      <div class="tile"><div class="lbl">Initial balance</div><div class="val" id="tInitial">—</div></div>
+      <div class="tile"><div class="lbl">Total contributions</div><div class="val" id="tContrib">—</div></div>
+      <div class="tile"><div class="lbl">Interest earned</div><div class="val" id="tInterest">—</div></div>
+    </div>
+    <div class="bar" aria-hidden="true">
+      <span id="bInitial" style="background: var(--accent)"></span>
+      <span id="bContrib" style="background: var(--accent3)"></span>
+      <span id="bInterest" style="background: var(--accent2)"></span>
+    </div>
+    <div class="legend">
+      <span><span class="dot" style="background: var(--accent)"></span>Initial <span id="pInitial"></span></span>
+      <span><span class="dot" style="background: var(--accent3)"></span>Contributions <span id="pContrib"></span></span>
+      <span><span class="dot" style="background: var(--accent2)"></span>Interest <span id="pInterest"></span></span>
+    </div>
+
+    <h2>Yearly breakdown</h2>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Year</th>
+            <th>Start balance</th>
+            <th>Contributions</th>
+            <th>Interest</th>
+            <th>End balance</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>The interest rate is a fixed assumption</b>
+    This projection assumes the annual nominal rate stays constant for the whole period, with interest compounded monthly (rate ÷ 12) and each contribution made at the end of the month. Real returns vary over time and are not guaranteed. The calculation also ignores taxes, fees and inflation, so treat the results as an illustration rather than a forecast.
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var initialEl = $("initial"), monthlyEl = $("monthly"), rateEl = $("rate");
+  var yearsEl = $("years"), currencyEl = $("currency");
+  var errorEl = $("error"), resultsEl = $("results"), rowsEl = $("rows");
+
+  var MAX_MONTHS = 1200; // 100 years
+
+  function money(x) {
+    var cur = currencyEl.value;
+    try {
+      return new Intl.NumberFormat(undefined, { style: "currency", currency: cur }).format(x);
+    } catch (e) {
+      return cur + " " + x.toFixed(2);
+    }
+  }
+
+  function fail(msg) {
+    errorEl.textContent = msg;
+    resultsEl.classList.add("hidden");
+  }
+
+  function addCell(tr, text) {
+    var td = document.createElement("td");
+    td.textContent = text;
+    tr.appendChild(td);
+  }
+
+  function calculate() {
+    errorEl.textContent = "";
+
+    var P0 = parseFloat(initialEl.value);
+    var C = parseFloat(monthlyEl.value);
+    var annual = parseFloat(rateEl.value);
+    var yrs = parseFloat(yearsEl.value);
+
+    if (initialEl.value === "" || isNaN(P0) || P0 < 0) return fail("Enter an initial balance of 0 or more.");
+    if (monthlyEl.value === "" || isNaN(C) || C < 0) return fail("Enter a monthly contribution of 0 or more.");
+    if (rateEl.value === "" || isNaN(annual) || annual < 0) return fail("Enter an annual interest rate of 0% or more.");
+    if (annual > 100) return fail("Enter an annual interest rate of 100% or less.");
+    if (yearsEl.value === "" || isNaN(yrs) || yrs <= 0) return fail("Enter a number of years greater than zero.");
+    if (P0 === 0 && C === 0) return fail("Enter an initial balance or a monthly contribution greater than zero.");
+
+    var n = yrs * 12;
+    var nRounded = Math.round(n);
+    if (Math.abs(n - nRounded) > 1e-9) return fail("The period must be a whole number of months (for example, 2.5 years = 30 months).");
+    n = nRounded;
+    if (n > MAX_MONTHS) return fail("Enter a period of 100 years or less.");
+
+    var r = annual / 100 / 12;
+    var balance = P0;
+    var totalContrib = 0;
+    var yearStart = balance, yearContrib = 0, yearInterest = 0;
+
+    while (rowsEl.firstChild) rowsEl.removeChild(rowsEl.firstChild);
+
+    for (var m = 1; m <= n; m++) {
+      var interest = balance * r;      // interest on the balance held during the month
+      balance += interest;
+      balance += C;                    // contribution at the end of the month
+      totalContrib += C;
+      yearContrib += C;
+      yearInterest += interest;
+
+      if (m % 12 === 0 || m === n) {
+        var tr = document.createElement("tr");
+        var monthsInYear = m % 12 === 0 ? 12 : m % 12;
+        var yearNo = Math.ceil(m / 12);
+        addCell(tr, monthsInYear === 12 ? String(yearNo) : yearNo + " (" + monthsInYear + " mo)");
+        addCell(tr, money(yearStart));
+        addCell(tr, money(yearContrib));
+        addCell(tr, money(yearInterest));
+        addCell(tr, money(balance));
+        rowsEl.appendChild(tr);
+        yearStart = balance;
+        yearContrib = 0;
+        yearInterest = 0;
+      }
+    }
+
+    var totalInterest = balance - P0 - totalContrib;
+    if (totalInterest < 0 && totalInterest > -1e-6) totalInterest = 0;
+
+    $("finalBal").textContent = money(balance);
+    $("tInitial").textContent = money(P0);
+    $("tContrib").textContent = money(totalContrib);
+    $("tInterest").textContent = money(totalInterest);
+
+    var pI = balance > 0 ? (P0 / balance) * 100 : 0;
+    var pC = balance > 0 ? (totalContrib / balance) * 100 : 0;
+    var pN = Math.max(0, 100 - pI - pC);
+    $("bInitial").style.width = pI + "%";
+    $("bContrib").style.width = pC + "%";
+    $("bInterest").style.width = pN + "%";
+    $("pInitial").textContent = "(" + pI.toFixed(1) + "%)";
+    $("pContrib").textContent = "(" + pC.toFixed(1) + "%)";
+    $("pInterest").textContent = "(" + pN.toFixed(1) + "%)";
+
+    resultsEl.classList.remove("hidden");
+  }
+
+  [initialEl, monthlyEl, rateEl, yearsEl].forEach(function (e) { e.addEventListener("input", calculate); });
+  currencyEl.addEventListener("change", calculate);
+
+  calculate();
+})();
+</script>
+</body>
+</html>

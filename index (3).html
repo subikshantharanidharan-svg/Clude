@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Percentage Calculator</title>
+<style>
+  :root {
+    --bg: #eef1f4;
+    --card: #ffffff;
+    --ink: #1c2530;
+    --muted: #5d6b7a;
+    --line: #cfd7df;
+    --accent: #1f5fbf;
+    --accent-ink: #ffffff;
+    --error-bg: #fdecec;
+    --error-ink: #9b1c1c;
+    --warn-bg: #fff4dc;
+    --warn-ink: #7a4d00;
+    --screen: #14202e;
+    --screen-ink: #e8f0f8;
+    --screen-dim: #8ea3b8;
+    --steps-bg: #f5f8fb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10161d;
+      --card: #1a232d;
+      --ink: #e6edf4;
+      --muted: #9aabbb;
+      --line: #2e3b49;
+      --accent: #5b9bff;
+      --accent-ink: #0b1420;
+      --error-bg: #3a1a1a;
+      --error-ink: #ffb4b4;
+      --warn-bg: #3a2c10;
+      --warn-ink: #ffd48a;
+      --screen: #0b1118;
+      --steps-bg: #121b24;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .calc {
+    width: 100%;
+    max-width: 440px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 20px;
+  }
+  h1 { font-size: 1.15rem; margin: 0 0 14px; }
+  fieldset { border: 0; padding: 0; margin: 0 0 16px; }
+  legend { font-size: 0.9rem; color: var(--muted); padding: 0; margin-bottom: 6px; }
+  .modes { display: grid; gap: 8px; }
+  .modes input { position: absolute; opacity: 0; pointer-events: none; }
+  .modes label {
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    cursor: pointer;
+    user-select: none;
+    font-size: 0.98rem;
+  }
+  .modes input:checked + label {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+  .modes input:focus-visible + label { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 0.9rem; color: var(--muted); margin-bottom: 6px; }
+  input[type="text"] {
+    width: 100%;
+    font: inherit;
+    font-size: 1.15rem;
+    padding: 10px 12px;
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="text"][aria-invalid="true"] { border-color: var(--error-ink); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .actions { display: flex; gap: 8px; }
+  button {
+    font: inherit;
+    font-size: 1rem;
+    padding: 11px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink);
+  }
+  button.primary {
+    flex: 1;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+  .screen {
+    background: var(--screen);
+    color: var(--screen-ink);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-top: 18px;
+    text-align: right;
+  }
+  .expr { font-size: 0.95rem; color: var(--screen-dim); min-height: 1.3em; overflow-wrap: anywhere; }
+  .result { font-size: 2rem; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; line-height: 1.2; }
+  .steps {
+    margin-top: 14px;
+    padding: 12px 14px 12px 32px;
+    background: var(--steps-bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+  .steps li { margin-bottom: 4px; overflow-wrap: anywhere; }
+  .steps li:last-child { margin-bottom: 0; }
+  .steps-title { margin: 14px 0 0; font-size: 0.9rem; color: var(--muted); }
+  .message {
+    margin-top: 14px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+  .message.error { background: var(--error-bg); color: var(--error-ink); }
+  .message.undefined { background: var(--warn-bg); color: var(--warn-ink); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <main class="calc">
+    <h1>Percentage calculator</h1>
+
+    <fieldset>
+      <legend>What do you want to find?</legend>
+      <div class="modes">
+        <input type="radio" name="mode" id="m-of" value="of" checked>
+        <label for="m-of">What is X% of Y?</label>
+        <input type="radio" name="mode" id="m-what" value="what">
+        <label for="m-what">X is what percentage of Y?</label>
+        <input type="radio" name="mode" id="m-change" value="change">
+        <label for="m-change">Percentage change from X to Y</label>
+      </div>
+    </fieldset>
+
+    <div class="field">
+      <label for="x" id="x-label">X (the percentage)</label>
+      <input type="text" id="x" inputmode="decimal" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="y" id="y-label">Y (the whole amount)</label>
+      <input type="text" id="y" inputmode="decimal" autocomplete="off">
+    </div>
+
+    <div class="actions">
+      <button type="button" class="primary" id="calc">Calculate</button>
+      <button type="button" id="clear">Clear</button>
+    </div>
+
+    <div class="message error" id="error" role="alert" hidden></div>
+
+    <div class="screen" aria-live="polite" id="screen">
+      <div class="expr" id="expr">Enter X and Y, then press Calculate</div>
+      <div class="result" id="result">&ndash;</div>
+    </div>
+
+    <div class="message undefined" id="undef" hidden></div>
+
+    <p class="steps-title" id="steps-title" hidden>Calculation steps</p>
+    <ol class="steps" id="steps" hidden></ol>
+  </main>
+
+<script>
+  // ---------- Pure logic (no eval) ----------
+  var NUMBER_PATTERN = /^[+-]?(\d+\.?\d*|\.\d+)$/;
+
+  function parseNumber(text) {
+    var t = String(text).trim();
+    if (!NUMBER_PATTERN.test(t)) return { ok: false };
+    return { ok: true, value: parseFloat(t) };
+  }
+
+  // 12 significant digits so 0.15 * 80 shows 12, not 12.000000000000002
+  function fmt(n) {
+    var c = Number(n.toPrecision(12));
+    if (Object.is(c, -0)) c = 0;
+    return String(c);
+  }
+  // Headline value: at most 4 decimal places
+  function fmtShort(n) {
+    var c = Number(n.toFixed(4));
+    if (Object.is(c, -0)) c = 0;
+    return String(c);
+  }
+  function paren(n) { return n < 0 ? "(" + fmt(n) + ")" : fmt(n); }
+
+  var MODES = {
+    of:     { xLabel: "X (the percentage)",     yLabel: "Y (the whole amount)" },
+    what:   { xLabel: "X (the part)",           yLabel: "Y (the whole amount)" },
+    change: { xLabel: "X (the starting value)", yLabel: "Y (the new value)" }
+  };
+
+  // Returns one of:
+  //  { error, field }        -> bad input
+  //  { undefinedReason, expression, steps } -> cannot be calculated
+  //  { expression, result, steps }          -> normal result
+  function compute(mode, xText, yText) {
+    var px = parseNumber(xText), py = parseNumber(yText);
+    var what = MODES[mode];
+    if (!what) return { error: "Pick a mode." };
+    if (!px.ok && !py.ok) return { error: "Both numbers are missing or not valid. Use digits only, like 25, -3.5 or .25.", field: "both" };
+    if (!px.ok) return { error: "X is missing or not valid. Use digits only, like 25, -3.5 or .25.", field: "x" };
+    if (!py.ok) return { error: "Y is missing or not valid. Use digits only, like 25, -3.5 or .25.", field: "y" };
+
+    var x = px.value, y = py.value, steps = [], r;
+
+    if (mode === "of") {
+      var frac = x / 100;
+      r = frac * y;
+      if (!isFinite(r)) return { error: "The result is too large to show." };
+      steps.push("Turn the percentage into a decimal: " + fmt(x) + " \u00F7 100 = " + fmt(frac));
+      steps.push("Multiply by the whole amount: " + fmt(frac) + " \u00D7 " + paren(y) + " = " + fmt(r));
+      return {
+        expression: fmt(x) + "% of " + fmt(y) + " =",
+        result: fmtShort(r),
+        steps: steps
+      };
+    }
+
+    if (mode === "what") {
+      var expr2 = fmt(x) + " is what % of " + fmt(y) + "?";
+      if (y === 0) {
+        return {
+          expression: expr2,
+          undefinedReason: x === 0
+            ? "Undefined. This is 0 \u00F7 0, which has no single answer. A percentage compares a part to a whole, and a whole of 0 has nothing to compare against."
+            : "Undefined. The whole (Y) is 0, and you cannot divide by 0. A part of " + fmt(x) + " cannot be a percentage of nothing.",
+          steps: [
+            "Divide the part by the whole: " + fmt(x) + " \u00F7 0",
+            "Division by 0 is not allowed, so the calculation stops here."
+          ]
+        };
+      }
+      var ratio = x / y;
+      r = ratio * 100;
+      if (!isFinite(r)) return { error: "The result is too large to show." };
+      steps.push("Divide the part by the whole: " + fmt(x) + " \u00F7 " + paren(y) + " = " + fmt(ratio));
+      steps.push("Multiply by 100 to get a percentage: " + fmt(ratio) + " \u00D7 100 = " + fmt(r) + "%");
+      return { expression: expr2, result: fmtShort(r) + "%", steps: steps };
+    }
+
+    // mode === "change"
+    var expr3 = "Change from " + fmt(x) + " to " + fmt(y);
+    if (x === 0) {
+      return {
+        expression: expr3,
+        undefinedReason: y === 0
+          ? "Undefined. Both values are 0, so nothing changed, but the starting value is 0 and the formula divides by it. A change of 0 \u00F7 0 has no single answer."
+          : "Undefined. The starting value (X) is 0, and percentage change divides by the starting value. You cannot divide by 0. Growth from nothing cannot be shown as a percentage.",
+        steps: [
+          "Find the change: " + paren(y) + " \u2212 0 = " + fmt(y),
+          "Divide the change by the starting value: " + fmt(y) + " \u00F7 0",
+          "Division by 0 is not allowed, so the calculation stops here."
+        ]
+      };
+    }
+    var diff = y - x;
+    var base = Math.abs(x);
+    var rat = diff / base;
+    r = rat * 100;
+    if (!isFinite(r)) return { error: "The result is too large to show." };
+    steps.push("Find the change: " + paren(y) + " \u2212 " + paren(x) + " = " + fmt(diff));
+    if (x < 0) {
+      steps.push("The starting value is negative, so divide by its absolute value: " + fmt(diff) + " \u00F7 " + fmt(base) + " = " + fmt(rat));
+    } else {
+      steps.push("Divide the change by the starting value: " + fmt(diff) + " \u00F7 " + fmt(base) + " = " + fmt(rat));
+    }
+    steps.push("Multiply by 100 to get a percentage: " + fmt(rat) + " \u00D7 100 = " + fmt(r) + "%");
+    var word = r > 0 ? " (increase)" : r < 0 ? " (decrease)" : " (no change)";
+    steps.push("A " + (r > 0 ? "positive" : r < 0 ? "negative" : "zero") + " result means " + (r > 0 ? "the value went up." : r < 0 ? "the value went down." : "the value stayed the same."));
+    return { expression: expr3, result: fmtShort(r) + "%" + word, steps: steps };
+  }
+
+  // ---------- Page wiring ----------
+  var $ = function (id) { return document.getElementById(id); };
+  var elX = $("x"), elY = $("y");
+
+  function currentMode() { return document.querySelector('input[name="mode"]:checked').value; }
+
+  function resetOutput() {
+    $("error").hidden = true; $("error").textContent = "";
+    $("undef").hidden = true; $("undef").textContent = "";
+    $("steps").hidden = true; $("steps").innerHTML = "";
+    $("steps-title").hidden = true;
+    elX.removeAttribute("aria-invalid");
+    elY.removeAttribute("aria-invalid");
+  }
+
+  function showSteps(list) {
+    var ol = $("steps");
+    ol.innerHTML = "";
+    list.forEach(function (s) {
+      var li = document.createElement("li");
+      li.textContent = s;           // textContent: no HTML injection
+      ol.appendChild(li);
+    });
+    ol.hidden = false;
+    $("steps-title").hidden = false;
+  }
+
+  function calculate() {
+    resetOutput();
+    var out = compute(currentMode(), elX.value, elY.value);
+    if (out.error) {
+      $("error").textContent = out.error;
+      $("error").hidden = false;
+      $("expr").textContent = "";
+      $("result").textContent = "Error";
+      if (out.field === "x" || out.field === "both") elX.setAttribute("aria-invalid", "true");
+      if (out.field === "y" || out.field === "both") elY.setAttribute("aria-invalid", "true");
+      return;
+    }
+    $("expr").textContent = out.expression;
+    if (out.undefinedReason) {
+      $("result").textContent = "Undefined";
+      $("undef").textContent = out.undefinedReason;
+      $("undef").hidden = false;
+    } else {
+      $("result").textContent = out.result;
+    }
+    showSteps(out.steps);
+  }
+
+  function applyModeLabels() {
+    var m = MODES[currentMode()];
+    $("x-label").textContent = m.xLabel;
+    $("y-label").textContent = m.yLabel;
+  }
+
+  function clearAll() {
+    elX.value = ""; elY.value = "";
+    resetOutput();
+    $("expr").textContent = "Enter X and Y, then press Calculate";
+    $("result").innerHTML = "&ndash;";
+    elX.focus();
+  }
+
+  document.querySelectorAll('input[name="mode"]').forEach(function (r) {
+    r.addEventListener("change", function () {
+      applyModeLabels();
+      resetOutput();
+      $("expr").textContent = "Enter X and Y, then press Calculate";
+      $("result").innerHTML = "&ndash;";
+    });
+  });
+  $("calc").addEventListener("click", calculate);
+  $("clear").addEventListener("click", clearAll);
+  [elX, elY].forEach(function (el) {
+    el.addEventListener("keydown", function (e) { if (e.key === "Enter") calculate(); });
+  });
+  applyModeLabels();
+</script>
+</body>
+</html>

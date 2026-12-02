@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loan Payment Calculator</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #1d2433;
+    --muted: #6b7488;
+    --accent: #3b5bdb;
+    --accent2: #f08c00;
+    --tile: #eef1fb;
+    --border: #d9deec;
+    --err: #e03131;
+    --note-bg: #fff8e6;
+    --note-border: #f0c14b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151d;
+      --card: #1b2030;
+      --text: #e8ebf5;
+      --muted: #98a1b8;
+      --accent: #7c93ff;
+      --accent2: #ffa94d;
+      --tile: #252b40;
+      --border: #333a54;
+      --err: #ff8787;
+      --note-bg: #332b12;
+      --note-border: #8a7125;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .card {
+    width: 100%;
+    max-width: 620px;
+    height: fit-content;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.08);
+  }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; }
+  .sub { color: var(--muted); font-size: .9rem; margin-bottom: 22px; }
+  label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: 5px; }
+  input, select {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--text);
+    min-width: 0;
+  }
+  input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .field { margin-bottom: 14px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .error { color: var(--err); font-size: .9rem; min-height: 1.3em; margin-bottom: 6px; }
+  .main {
+    background: var(--tile);
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+  }
+  .main .lbl { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .main .big { font-size: 2.4rem; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 4px; word-break: break-word; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .tile { background: var(--tile); border-radius: 12px; padding: 16px; }
+  .tile .lbl { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .tile .val { font-size: 1.3rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; word-break: break-word; }
+  .bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin-top: 16px; background: var(--tile); }
+  .bar span { display: block; height: 100%; }
+  .bar .p { background: var(--accent); }
+  .bar .i { background: var(--accent2); }
+  .legend { display: flex; justify-content: space-between; gap: 10px; font-size: .8rem; color: var(--muted); margin-top: 6px; flex-wrap: wrap; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+  .terms { margin-top: 12px; font-size: .85rem; color: var(--muted); text-align: center; }
+  .note {
+    margin-top: 20px;
+    padding: 14px 16px;
+    background: var(--note-bg);
+    border: 1px solid var(--note-border);
+    border-radius: 10px;
+    font-size: .85rem;
+    line-height: 1.5;
+  }
+  .note b { display: block; margin-bottom: 4px; }
+  .hidden { display: none; }
+  @media (max-width: 480px) {
+    .card { padding: 20px; }
+    .main .big { font-size: 1.9rem; }
+    .grid, .row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Loan Payment Calculator</h1>
+  <div class="sub">Estimate payments for a fixed-rate loan with monthly payments and monthly compounding.</div>
+
+  <div class="row">
+    <div class="field">
+      <label for="principal">Loan amount (principal)</label>
+      <input type="number" id="principal" min="0" step="any" inputmode="decimal" value="250000">
+    </div>
+    <div class="field">
+      <label for="currency">Currency</label>
+      <select id="currency">
+        <option value="USD">US dollar (USD)</option>
+        <option value="INR">Indian rupee (INR)</option>
+        <option value="EUR">Euro (EUR)</option>
+        <option value="GBP">British pound (GBP)</option>
+        <option value="JPY">Japanese yen (JPY)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="rate">Annual interest rate (%)</label>
+    <input type="number" id="rate" min="0" step="any" inputmode="decimal" value="6.5">
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label for="duration">Loan duration</label>
+      <input type="number" id="duration" min="0" step="any" inputmode="decimal" value="20">
+    </div>
+    <div class="field">
+      <label for="unit">Duration unit</label>
+      <select id="unit">
+        <option value="years" selected>Years</option>
+        <option value="months">Months</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="error" id="error" role="alert"></div>
+
+  <div id="results" class="hidden">
+    <div class="main">
+      <div class="lbl">Estimated monthly payment</div>
+      <div class="big" id="monthly">—</div>
+    </div>
+    <div class="grid">
+      <div class="tile">
+        <div class="lbl">Total repayment</div>
+        <div class="val" id="total">—</div>
+      </div>
+      <div class="tile">
+        <div class="lbl">Total interest</div>
+        <div class="val" id="interest">—</div>
+      </div>
+    </div>
+    <div class="bar" aria-hidden="true"><span class="p" id="barP"></span><span class="i" id="barI"></span></div>
+    <div class="legend">
+      <span><span class="dot" style="background: var(--accent)"></span>Principal <span id="pPct"></span></span>
+      <span><span class="dot" style="background: var(--accent2)"></span>Interest <span id="iPct"></span></span>
+    </div>
+    <div class="terms" id="terms"></div>
+  </div>
+
+  <div class="note">
+    <b>What this estimate leaves out</b>
+    This calculator covers only principal and interest. It does not include origination or processing fees, insurance, taxes, prepayment or late-payment charges, or any other lender-specific terms such as rate changes, grace periods or payment-day conventions. Your lender’s actual figures may differ, so check the official loan offer before you commit.
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var principalEl = $("principal"), rateEl = $("rate"), durationEl = $("duration");
+  var unitEl = $("unit"), currencyEl = $("currency");
+  var errorEl = $("error"), resultsEl = $("results");
+
+  var MAX_MONTHS = 600; // 50 years
+
+  function money(x) {
+    var cur = currencyEl.value;
+    try {
+      return new Intl.NumberFormat(undefined, { style: "currency", currency: cur }).format(x);
+    } catch (e) {
+      return cur + " " + x.toFixed(2);
+    }
+  }
+
+  function fail(msg) {
+    errorEl.textContent = msg;
+    resultsEl.classList.add("hidden");
+  }
+
+  function calculate() {
+    errorEl.textContent = "";
+
+    var P = parseFloat(principalEl.value);
+    var annual = parseFloat(rateEl.value);
+    var dur = parseFloat(durationEl.value);
+
+    if (principalEl.value === "" || isNaN(P) || P <= 0) return fail("Enter a loan amount greater than zero.");
+    if (rateEl.value === "" || isNaN(annual) || annual < 0) return fail("Enter an annual interest rate of 0% or more.");
+    if (annual > 100) return fail("Enter an annual interest rate of 100% or less.");
+    if (durationEl.value === "" || isNaN(dur) || dur <= 0) return fail("Enter a loan duration greater than zero.");
+
+    var n = unitEl.value === "years" ? dur * 12 : dur;
+    var nRounded = Math.round(n);
+    if (Math.abs(n - nRounded) > 1e-9) {
+      return fail("The duration must be a whole number of months (for example, 1.5 years = 18 months).");
+    }
+    n = nRounded;
+    if (n < 1) return fail("The loan must last at least one month.");
+    if (n > MAX_MONTHS) return fail("Enter a duration of 50 years (600 months) or less.");
+
+    var r = annual / 100 / 12; // monthly rate
+    var payment;
+    if (r === 0) {
+      payment = P / n; // 0% interest: simple division
+    } else {
+      // M = P * r / (1 - (1 + r)^-n), written with expm1/log1p for numerical stability
+      var denom = -Math.expm1(-n * Math.log1p(r));
+      payment = P * r / denom;
+    }
+
+    var total = payment * n;
+    var interest = Math.max(0, total - P);
+    if (r === 0) interest = 0;
+
+    $("monthly").textContent = money(payment);
+    $("total").textContent = money(total);
+    $("interest").textContent = money(interest);
+
+    var iShare = total > 0 ? (interest / total) * 100 : 0;
+    var pShare = 100 - iShare;
+    $("barP").style.width = pShare + "%";
+    $("barI").style.width = iShare + "%";
+    $("pPct").textContent = "(" + pShare.toFixed(1) + "%)";
+    $("iPct").textContent = "(" + iShare.toFixed(1) + "%)";
+
+    var yrs = Math.floor(n / 12), mos = n % 12;
+    var span = [];
+    if (yrs) span.push(yrs + (yrs === 1 ? " year" : " years"));
+    if (mos) span.push(mos + (mos === 1 ? " month" : " months"));
+    $("terms").textContent = n + " monthly payments (" + span.join(" ") + ") at " +
+      annual + "% annual interest" + (r === 0 ? " (interest-free)" : ", compounded monthly");
+
+    resultsEl.classList.remove("hidden");
+  }
+
+  [principalEl, rateEl, durationEl].forEach(function (e) { e.addEventListener("input", calculate); });
+  [unitEl, currencyEl].forEach(function (e) { e.addEventListener("change", calculate); });
+
+  calculate();
+})();
+</script>
+</body>
+</html>

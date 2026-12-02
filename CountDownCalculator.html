@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Countdown Calculator</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #1d2433;
+    --muted: #6b7488;
+    --accent: #3b5bdb;
+    --tile: #eef1fb;
+    --border: #d9deec;
+    --done: #2f9e44;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151d;
+      --card: #1b2030;
+      --text: #e8ebf5;
+      --muted: #98a1b8;
+      --accent: #7c93ff;
+      --tile: #252b40;
+      --border: #333a54;
+      --done: #51cf66;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .card {
+    width: 100%;
+    max-width: 560px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.08);
+  }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; }
+  .tz { color: var(--muted); font-size: .9rem; margin-bottom: 20px; }
+  .tz strong { color: var(--accent); }
+  label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 6px; }
+  .row { display: flex; gap: 10px; }
+  input[type="datetime-local"] {
+    flex: 1;
+    padding: 10px 12px;
+    font-size: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--text);
+    min-width: 0;
+  }
+  button {
+    padding: 10px 18px;
+    font-size: 1rem;
+    border: none;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+  }
+  button:hover { opacity: .9; }
+  .target { margin: 18px 0 14px; font-size: .95rem; color: var(--muted); min-height: 1.4em; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .tile {
+    background: var(--tile);
+    border-radius: 12px;
+    padding: 16px 6px;
+    text-align: center;
+  }
+  .num { font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .unit { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-top: 4px; }
+  .msg { margin-top: 18px; text-align: center; font-size: 1.2rem; font-weight: 600; color: var(--done); min-height: 1.5em; }
+  .error { color: #e03131; font-size: .9rem; margin-top: 8px; min-height: 1.2em; }
+  @media (max-width: 420px) {
+    .num { font-size: 1.6rem; }
+    .card { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Countdown Calculator</h1>
+  <div class="tz" id="tz"></div>
+
+  <label for="target">Select target date and time</label>
+  <div class="row">
+    <input type="datetime-local" id="target" step="1">
+    <button id="start" type="button">Start</button>
+  </div>
+  <div class="error" id="error" role="alert"></div>
+
+  <div class="target" id="targetText"></div>
+
+  <div class="grid" aria-live="off">
+    <div class="tile"><div class="num" id="d">00</div><div class="unit">Days</div></div>
+    <div class="tile"><div class="num" id="h">00</div><div class="unit">Hours</div></div>
+    <div class="tile"><div class="num" id="m">00</div><div class="unit">Minutes</div></div>
+    <div class="tile"><div class="num" id="s">00</div><div class="unit">Seconds</div></div>
+  </div>
+
+  <div class="msg" id="msg" aria-live="polite"></div>
+</div>
+
+<script>
+(function () {
+  var tzName = "Local time";
+  try { tzName = Intl.DateTimeFormat().resolvedOptions().timeZone || tzName; } catch (e) {}
+
+  function offsetString() {
+    var off = -new Date().getTimezoneOffset();
+    var sign = off >= 0 ? "+" : "-";
+    off = Math.abs(off);
+    var hh = String(Math.floor(off / 60)).padStart(2, "0");
+    var mm = String(off % 60).padStart(2, "0");
+    return "UTC" + sign + hh + ":" + mm;
+  }
+
+  var tzEl = document.getElementById("tz");
+  tzEl.innerHTML = "Time zone: <strong>" + tzName + "</strong> (" + offsetString() + ")";
+
+  var input = document.getElementById("target");
+  var startBtn = document.getElementById("start");
+  var errorEl = document.getElementById("error");
+  var targetText = document.getElementById("targetText");
+  var msgEl = document.getElementById("msg");
+  var els = {
+    d: document.getElementById("d"),
+    h: document.getElementById("h"),
+    m: document.getElementById("m"),
+    s: document.getElementById("s")
+  };
+
+  var targetTime = null;
+  var timer = null;
+
+  function pad(n) { return String(n).padStart(2, "0"); }
+
+  function render(days, hours, mins, secs) {
+    els.d.textContent = days < 100 ? pad(days) : String(days);
+    els.h.textContent = pad(hours);
+    els.m.textContent = pad(mins);
+    els.s.textContent = pad(secs);
+  }
+
+  function tick() {
+    var diff = targetTime - Date.now();
+    if (diff <= 0) {
+      render(0, 0, 0, 0);
+      msgEl.textContent = "The countdown has finished.";
+      clearInterval(timer);
+      timer = null;
+      return;
+    }
+    var total = Math.floor(diff / 1000);
+    var days = Math.floor(total / 86400);
+    var hours = Math.floor((total % 86400) / 3600);
+    var mins = Math.floor((total % 3600) / 60);
+    var secs = total % 60;
+    render(days, hours, mins, secs);
+    msgEl.textContent = "";
+  }
+
+  function start() {
+    errorEl.textContent = "";
+    if (!input.value) {
+      errorEl.textContent = "Please choose a date and time.";
+      return;
+    }
+    var t = new Date(input.value); // parsed as local time
+    if (isNaN(t.getTime())) {
+      errorEl.textContent = "Invalid date and time.";
+      return;
+    }
+    targetTime = t.getTime();
+    targetText.textContent = "Counting down to: " +
+      t.toLocaleString(undefined, { dateStyle: "full", timeStyle: "medium" }) +
+      " (" + tzName + ", " + offsetString() + ")";
+    if (timer) clearInterval(timer);
+    tick();
+    if (targetTime > Date.now()) timer = setInterval(tick, 1000);
+  }
+
+  // Default: 1 hour from now, rounded to the minute
+  var def = new Date(Date.now() + 3600 * 1000);
+  def.setSeconds(0, 0);
+  function toLocalInput(d) {
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+      "T" + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+  }
+  input.value = toLocalInput(def);
+
+  startBtn.addEventListener("click", start);
+  input.addEventListener("change", start);
+  start();
+})();
+</script>
+</body>
+</html>

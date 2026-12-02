@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Date Difference Calculator</title>
+<style>
+  :root {
+    --bg: #eef1f4;
+    --card: #ffffff;
+    --ink: #1c2530;
+    --muted: #5d6b7a;
+    --line: #cfd7df;
+    --accent: #1f5fbf;
+    --accent-ink: #ffffff;
+    --error-bg: #fdecec;
+    --error-ink: #9b1c1c;
+    --note-bg: #fff4dc;
+    --note-ink: #7a4d00;
+    --screen: #14202e;
+    --screen-ink: #e8f0f8;
+    --screen-dim: #8ea3b8;
+    --steps-bg: #f5f8fb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10161d;
+      --card: #1a232d;
+      --ink: #e6edf4;
+      --muted: #9aabbb;
+      --line: #2e3b49;
+      --accent: #5b9bff;
+      --accent-ink: #0b1420;
+      --error-bg: #3a1a1a;
+      --error-ink: #ffb4b4;
+      --note-bg: #3a2c10;
+      --note-ink: #ffd48a;
+      --screen: #0b1118;
+      --steps-bg: #121b24;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .calc {
+    width: 100%;
+    max-width: 460px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 20px;
+  }
+  h1 { font-size: 1.15rem; margin: 0 0 14px; }
+  .field { margin-bottom: 14px; }
+  .field > label { display: block; font-size: 0.9rem; color: var(--muted); margin-bottom: 6px; }
+  input[type="date"] {
+    width: 100%;
+    font: inherit;
+    font-size: 1.1rem;
+    padding: 10px 12px;
+    color: var(--ink);
+    background: var(--card);
+    color-scheme: light dark;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  input[aria-invalid="true"] { border-color: var(--error-ink); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .check {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    cursor: pointer;
+    margin-bottom: 14px;
+    line-height: 1.4;
+  }
+  .check input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
+  .check small { display: block; color: var(--muted); font-size: 0.85rem; }
+  .actions { display: flex; gap: 8px; }
+  button {
+    font: inherit;
+    font-size: 1rem;
+    padding: 10px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink);
+  }
+  .message {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+  .message.error { background: var(--error-bg); color: var(--error-ink); }
+  .message.note { background: var(--note-bg); color: var(--note-ink); }
+  .screen {
+    background: var(--screen);
+    color: var(--screen-ink);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-top: 14px;
+  }
+  .label { font-size: 0.9rem; color: var(--screen-dim); min-height: 1.3em; }
+  .days { font-size: 2.1rem; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .weeks { padding-top: 10px; margin-top: 8px; border-top: 1px solid #2e3b49; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+  .section-title { margin: 14px 0 0; font-size: 0.9rem; color: var(--muted); }
+  .panel {
+    margin-top: 6px;
+    padding: 12px 14px;
+    background: var(--steps-bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-size: 0.92rem;
+    line-height: 1.55;
+  }
+  .panel p { margin: 0; overflow-wrap: anywhere; }
+  .panel p + p { margin-top: 8px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <main class="calc">
+    <h1>Date difference calculator</h1>
+
+    <div class="field">
+      <label for="start">Start date</label>
+      <input type="date" id="start" min="1000-01-01" max="9999-12-31">
+    </div>
+    <div class="field">
+      <label for="end">End date</label>
+      <input type="date" id="end" min="1000-01-01" max="9999-12-31">
+    </div>
+
+    <label class="check" for="include">
+      <input type="checkbox" id="include">
+      <span>Include the end date
+        <small>Counts both the start day and the end day, so the result is 1 day higher.</small>
+      </span>
+    </label>
+
+    <div class="actions">
+      <button type="button" id="swap">&#8646; Swap dates</button>
+      <button type="button" id="clear">Clear</button>
+    </div>
+
+    <div class="message error" id="error" role="alert" hidden></div>
+    <div class="message note" id="reverse-note" hidden></div>
+
+    <div class="screen" aria-live="polite">
+      <div class="label" id="label">Choose a start date and an end date.</div>
+      <div class="days" id="days">&ndash;</div>
+      <div class="weeks" id="weeks">&ndash;</div>
+    </div>
+
+    <p class="section-title" id="how-title" hidden>How this was counted</p>
+    <div class="panel" id="how" hidden></div>
+
+    <p class="section-title">Calendar convention used</p>
+    <div class="panel">
+      <p>Days are counted between calendar dates (year, month, day), not by measuring 24-hour periods. A day that is 23 or 25 hours long because of a daylight-saving change still counts as exactly 1 day.</p>
+      <p>By default the start day is counted and the end day is not, so 1 March to 3 March is 2 days. With &ldquo;Include the end date&rdquo; it is 3 days. If the end date is earlier than the start date, the calculator measures the gap between them.</p>
+      <p>All dates use the Gregorian calendar and have no time of day.</p>
+    </div>
+  </main>
+
+<script>
+  // ---------- Pure logic (calendar dates only, no time zones, no eval) ----------
+  var DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+  var MIN_YEAR = 1000, MAX_YEAR = 9999;
+
+  function isLeap(y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
+  function daysInMonth(y, m) { return [31, isLeap(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]; }
+
+  // Whole-number day count for a calendar date (days since 1970-01-01).
+  // It uses only year, month and day, so daylight saving cannot change it.
+  function dayNumber(y, m, d) {
+    y -= m <= 2 ? 1 : 0;
+    var era = Math.floor(y / 400);
+    var yoe = y - era * 400;
+    var mp = (m + 9) % 12;
+    var doy = Math.floor((153 * mp + 2) / 5) + d - 1;
+    var doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+    return era * 146097 + doe - 719468;
+  }
+
+  function parseDate(text) {
+    var m = DATE_PATTERN.exec(String(text).trim());
+    if (!m) return null;
+    var y = +m[1], mo = +m[2], d = +m[3];
+    if (y < MIN_YEAR || y > MAX_YEAR) return null;
+    if (mo < 1 || mo > 12) return null;
+    if (d < 1 || d > daysInMonth(y, mo)) return null;
+    return { y: y, m: mo, d: d };
+  }
+
+  function dn(date) { return dayNumber(date.y, date.m, date.d); }
+
+  function compute(startText, endText, includeEnd) {
+    var sEmpty = String(startText).trim() === "", eEmpty = String(endText).trim() === "";
+    if (sEmpty || eEmpty) return { incomplete: true };
+
+    var s = parseDate(startText), e = parseDate(endText);
+    if (!s) return { error: "The start date is not a valid date. Use a real date between 1000 and 9999.", field: "start" };
+    if (!e) return { error: "The end date is not a valid date. Use a real date between 1000 and 9999.", field: "end" };
+
+    var signed = dn(e) - dn(s);                 // negative when the end is earlier
+    var gap = Math.abs(signed);
+    var total = gap + (includeEnd ? 1 : 0);
+
+    return {
+      start: s, end: e,
+      reversed: signed < 0,
+      gap: gap,
+      included: !!includeEnd,
+      days: total,
+      weeks: Math.floor(total / 7),
+      remainder: total % 7
+    };
+  }
+
+  // ---------- Page wiring ----------
+  var $ = function (id) { return document.getElementById(id); };
+  var elStart = $("start"), elEnd = $("end"), elInclude = $("include");
+
+  function fmtDate(d) {
+    return new Date(d.y, d.m - 1, d.d).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "long", year: "numeric" });
+  }
+  function plural(n, word) { return n.toLocaleString() + " " + word + (n === 1 ? "" : "s"); }
+
+  function reset() {
+    $("error").hidden = true; $("error").textContent = "";
+    $("reverse-note").hidden = true; $("reverse-note").textContent = "";
+    $("how").hidden = true; $("how").innerHTML = ""; $("how-title").hidden = true;
+    elStart.removeAttribute("aria-invalid");
+    elEnd.removeAttribute("aria-invalid");
+  }
+
+  function blank(message) {
+    $("label").textContent = message;
+    $("days").innerHTML = "&ndash;";
+    $("weeks").innerHTML = "&ndash;";
+  }
+
+  function addPara(box, text) {
+    var p = document.createElement("p");
+    p.textContent = text;
+    box.appendChild(p);
+  }
+
+  function update() {
+    reset();
+    var out = compute(elStart.value, elEnd.value, elInclude.checked);
+    if (out.incomplete) { blank("Choose a start date and an end date."); return; }
+    if (out.error) {
+      blank("");
+      $("error").textContent = out.error;
+      $("error").hidden = false;
+      (out.field === "end" ? elEnd : elStart).setAttribute("aria-invalid", "true");
+      return;
+    }
+
+    $("label").textContent = out.included ? "Days elapsed (end date included)" : "Days elapsed";
+    $("days").textContent = plural(out.days, "day");
+    $("weeks").textContent = out.remainder === 0 && out.days > 0
+      ? "= exactly " + plural(out.weeks, "week")
+      : "= " + plural(out.weeks, "week") + " and " + plural(out.remainder, "day");
+
+    if (out.reversed) {
+      $("reverse-note").textContent = "The end date is earlier than the start date, so this is the gap between the two dates. Use \u201CSwap dates\u201D to put them in order.";
+      $("reverse-note").hidden = false;
+    }
+
+    var box = $("how");
+    var first = out.reversed ? out.end : out.start, last = out.reversed ? out.start : out.end;
+    addPara(box, "From " + fmtDate(first) + " to " + fmtDate(last) + ": " + plural(out.gap, "day") + " (last date minus first date).");
+    if (out.included) addPara(box, "Include the end date is on, so 1 day is added: " + out.gap.toLocaleString() + " + 1 = " + out.days.toLocaleString() + ".");
+    addPara(box, "Weeks and days: " + out.days.toLocaleString() + " \u00F7 7 = " + plural(out.weeks, "week") + " with " + plural(out.remainder, "day") + " left over.");
+    box.hidden = false;
+    $("how-title").hidden = false;
+  }
+
+  elStart.addEventListener("input", update);
+  elEnd.addEventListener("input", update);
+  elStart.addEventListener("change", update);
+  elEnd.addEventListener("change", update);
+  elInclude.addEventListener("change", update);
+  $("swap").addEventListener("click", function () {
+    var t = elStart.value; elStart.value = elEnd.value; elEnd.value = t;
+    update();
+  });
+  $("clear").addEventListener("click", function () {
+    elStart.value = ""; elEnd.value = ""; elInclude.checked = false;
+    update();
+    elStart.focus();
+  });
+  update();
+</script>
+</body>
+</html>

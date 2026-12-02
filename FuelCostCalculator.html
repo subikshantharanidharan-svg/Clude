@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuel Cost Calculator</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #1d2433;
+    --muted: #6b7488;
+    --accent: #3b5bdb;
+    --tile: #eef1fb;
+    --border: #d9deec;
+    --err: #e03131;
+    --info-bg: #eef4ff;
+    --info-border: #b9ccf5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151d;
+      --card: #1b2030;
+      --text: #e8ebf5;
+      --muted: #98a1b8;
+      --accent: #7c93ff;
+      --tile: #252b40;
+      --border: #333a54;
+      --err: #ff8787;
+      --info-bg: #1f2a45;
+      --info-border: #3a4a7a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .card {
+    width: 100%;
+    max-width: 580px;
+    height: fit-content;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.08);
+  }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; }
+  .sub { color: var(--muted); font-size: .9rem; margin-bottom: 22px; }
+  label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: 5px; }
+  input[type="text"], select {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--text);
+    min-width: 0;
+  }
+  input.invalid { border-color: var(--err); }
+  input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .field { margin-bottom: 14px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .round {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 14px; margin-bottom: 14px;
+    background: var(--tile); border: 1px solid var(--border); border-radius: 10px;
+    cursor: pointer; font-size: .95rem; color: var(--text);
+  }
+  .round input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+  .error { color: var(--err); font-size: .9rem; min-height: 1.3em; margin-bottom: 6px; }
+  .lbl { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .main { background: var(--tile); border-radius: 12px; padding: 18px; text-align: center; }
+  .main .big { font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 4px; word-break: break-word; }
+  .main .small { margin-top: 4px; font-size: .82rem; color: var(--muted); }
+  .detail { margin-top: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .tile { background: var(--tile); border-radius: 12px; padding: 12px 14px; }
+  .tile .val { font-size: 1.05rem; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; word-break: break-word; }
+  .how {
+    margin-top: 14px; padding: 12px 14px; background: var(--info-bg); border: 1px solid var(--info-border);
+    border-radius: 10px; font-size: .86rem; line-height: 1.55; word-break: break-word;
+  }
+  .note { margin-top: 18px; font-size: .82rem; color: var(--muted); line-height: 1.5; }
+  .hidden { display: none; }
+  @media (max-width: 520px) {
+    .card { padding: 20px; }
+    .row, .grid, .detail { grid-template-columns: 1fr; }
+    .main .big { font-size: 1.8rem; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Fuel Cost Calculator</h1>
+  <div class="sub">Estimate the fuel needed for a trip and what it will cost.</div>
+
+  <div class="field">
+    <label for="distance">Trip distance (kilometres)</label>
+    <input type="text" id="distance" inputmode="decimal" autocomplete="off" value="320">
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label for="efficiency">Vehicle efficiency</label>
+      <input type="text" id="efficiency" inputmode="decimal" autocomplete="off" value="14">
+    </div>
+    <div class="field">
+      <label for="unit">Efficiency unit</label>
+      <select id="unit">
+        <option value="kmpl" selected>Kilometres per litre (km/L)</option>
+        <option value="l100">Litres per 100 km (L/100 km)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label for="price">Fuel price per litre</label>
+      <input type="text" id="price" inputmode="decimal" autocomplete="off" value="1.85">
+    </div>
+    <div class="field">
+      <label for="currency">Currency</label>
+      <select id="currency">
+        <option value="USD">US dollar (USD)</option>
+        <option value="INR">Indian rupee (INR)</option>
+        <option value="EUR">Euro (EUR)</option>
+        <option value="GBP">British pound (GBP)</option>
+      </select>
+    </div>
+  </div>
+
+  <label class="round" for="roundTrip">
+    <input type="checkbox" id="roundTrip">
+    <span>Round trip (count the distance twice)</span>
+  </label>
+
+  <div class="error" id="error" role="alert"></div>
+
+  <div id="results" class="hidden">
+    <div class="grid">
+      <div class="main">
+        <div class="lbl">Fuel required</div>
+        <div class="big" id="fuel">—</div>
+        <div class="small" id="fuelSmall"></div>
+      </div>
+      <div class="main">
+        <div class="lbl">Estimated total cost</div>
+        <div class="big" id="cost">—</div>
+        <div class="small" id="costSmall"></div>
+      </div>
+    </div>
+    <div class="detail">
+      <div class="tile"><div class="lbl">Distance used</div><div class="val" id="distUsed">—</div></div>
+      <div class="tile"><div class="lbl">Efficiency</div><div class="val" id="effBoth">—</div></div>
+      <div class="tile"><div class="lbl">Cost per km</div><div class="val" id="perKm">—</div></div>
+    </div>
+    <div class="how" id="how"></div>
+  </div>
+
+  <div class="note">
+    Estimates assume the efficiency you enter stays constant for the whole trip. Real consumption varies with speed, traffic, load, terrain and weather, and fuel prices can differ along the route.
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var distEl = $("distance"), effEl = $("efficiency"), unitEl = $("unit");
+  var priceEl = $("price"), curEl = $("currency"), roundEl = $("roundTrip");
+  var errorEl = $("error"), resultsEl = $("results");
+
+  var lastUnit = unitEl.value;
+
+  // Plain non-negative decimal like 12, 12.5, .5. Returns a number or null.
+  function parseNum(str) {
+    var s = String(str).trim().replace(/,/g, "");
+    if (!/^(\d+(\.\d*)?|\.\d+)$/.test(s)) return null;
+    var n = Number(s);
+    return isFinite(n) ? n : null;
+  }
+
+  function num(n, maxDigits) {
+    return new Intl.NumberFormat(undefined, { minimumFractionDigits: 0, maximumFractionDigits: maxDigits }).format(n);
+  }
+
+  function money(n, minD, maxD) {
+    try {
+      return new Intl.NumberFormat(undefined, {
+        style: "currency", currency: curEl.value,
+        minimumFractionDigits: minD, maximumFractionDigits: maxD
+      }).format(n);
+    } catch (e) {
+      return curEl.value + " " + n.toFixed(maxD);
+    }
+  }
+
+  function fail(msg, badEl) {
+    errorEl.textContent = msg;
+    if (badEl) badEl.className = "invalid";
+    resultsEl.classList.add("hidden");
+  }
+
+  function calculate() {
+    errorEl.textContent = "";
+    [distEl, effEl, priceEl].forEach(function (e) { e.className = ""; });
+
+    var dist = parseNum(distEl.value);
+    var eff = parseNum(effEl.value);
+    var price = parseNum(priceEl.value);
+    var kmpl = unitEl.value === "kmpl";
+
+    if (dist === null) return fail("Enter the trip distance as a positive number.", distEl);
+    if (dist === 0) return fail("The trip distance must be greater than zero.", distEl);
+    if (dist > 1000000) return fail("Enter a distance of 1,000,000 km or less.", distEl);
+
+    if (eff === null) return fail("Enter the vehicle efficiency as a positive number.", effEl);
+    if (eff === 0) {
+      return fail(kmpl
+        ? "Efficiency cannot be zero: 0 km/L would mean the vehicle cannot travel at all on a litre of fuel."
+        : "Efficiency cannot be zero: 0 L/100 km would mean the vehicle uses no fuel, which cannot be right.", effEl);
+    }
+    if (eff > 1000) return fail("Enter an efficiency of 1,000 or less.", effEl);
+
+    if (price === null) return fail("Enter the fuel price per litre as a number of 0 or more.", priceEl);
+    if (price > 100000) return fail("Enter a fuel price of 100,000 or less per litre.", priceEl);
+
+    var legs = roundEl.checked ? 2 : 1;
+    var totalDist = dist * legs;
+    var litresPerKm = kmpl ? 1 / eff : eff / 100;
+    var litres = totalDist * litresPerKm;
+    var cost = Math.round(litres * price * 100) / 100;
+
+    var kmplVal = kmpl ? eff : 100 / eff;
+    var l100Val = kmpl ? 100 / eff : eff;
+
+    $("fuel").textContent = num(litres, 2) + " L";
+    $("fuelSmall").textContent = legs === 2 ? "for the round trip" : "for a one-way trip";
+    $("cost").textContent = money(cost, 2, 2);
+    $("costSmall").textContent = "at " + money(price, 2, 4) + " per litre";
+    $("distUsed").textContent = num(totalDist, 2) + " km";
+    $("effBoth").textContent = num(kmplVal, 2) + " km/L = " + num(l100Val, 2) + " L/100 km";
+    $("perKm").textContent = money(totalDist > 0 ? (litres * price) / totalDist : 0, 2, 4);
+
+    $("how").textContent =
+      (legs === 2 ? num(dist, 2) + " km × 2 = " : "") + num(totalDist, 2) + " km " +
+      (kmpl ? "÷ " + num(eff, 2) + " km/L" : "× " + num(eff, 2) + " L ÷ 100 km") +
+      " = " + num(litres, 2) + " L of fuel. " + num(litres, 2) + " L × " + money(price, 2, 4) +
+      " = " + money(cost, 2, 2) + ".";
+
+    resultsEl.classList.remove("hidden");
+  }
+
+  // When the unit changes, convert the entered efficiency so it keeps meaning the same thing.
+  unitEl.addEventListener("change", function () {
+    var v = parseNum(effEl.value);
+    if (v !== null && v > 0 && unitEl.value !== lastUnit) {
+      var converted = 100 / v;
+      effEl.value = String(Math.round(converted * 100) / 100);
+    }
+    lastUnit = unitEl.value;
+    calculate();
+  });
+
+  [distEl, effEl, priceEl].forEach(function (e) { e.addEventListener("input", calculate); });
+  curEl.addEventListener("change", calculate);
+  roundEl.addEventListener("change", calculate);
+
+  calculate();
+})();
+</script>
+</body>
+</html>

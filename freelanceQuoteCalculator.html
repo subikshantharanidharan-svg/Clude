@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freelance Quote Calculator</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #1d2433;
+    --muted: #6b7488;
+    --accent: #3b5bdb;
+    --tile: #eef1fb;
+    --border: #d9deec;
+    --err: #e03131;
+    --info-bg: #eef4ff;
+    --info-border: #b9ccf5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151d;
+      --card: #1b2030;
+      --text: #e8ebf5;
+      --muted: #98a1b8;
+      --accent: #7c93ff;
+      --tile: #252b40;
+      --border: #333a54;
+      --err: #ff8787;
+      --info-bg: #1f2a45;
+      --info-border: #3a4a7a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .app {
+    width: 100%;
+    max-width: 780px;
+    height: fit-content;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.08);
+  }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; }
+  h2 { font-size: 1.05rem; margin: 26px 0 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  h2 .sect-total { font-size: .95rem; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sub { color: var(--muted); font-size: .9rem; margin-bottom: 18px; }
+  label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: 5px; }
+  input[type="text"], input[type="date"], select, textarea {
+    width: 100%;
+    padding: 9px 12px;
+    font-size: .95rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--text);
+    min-width: 0;
+    font-family: inherit;
+  }
+  textarea { resize: vertical; min-height: 64px; }
+  input.invalid { border-color: var(--err); }
+  input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button {
+    padding: 9px 14px;
+    font-size: .9rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--tile);
+    color: var(--text);
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 12px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .head, .line { display: grid; grid-template-columns: 1fr 90px 110px 120px 34px; gap: 8px; align-items: center; }
+  .head { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; }
+  .line { margin-bottom: 8px; }
+  .head.exp, .line.exp { grid-template-columns: 1fr 140px 34px; }
+  .amt { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; word-break: break-word; }
+  .head .r { text-align: right; }
+  .del { padding: 7px 0; color: var(--muted); font-size: 1.05rem; line-height: 1; }
+  .del:hover { color: var(--err); }
+  .empty { font-size: .9rem; color: var(--muted); padding: 4px 0 10px; }
+  .msg { min-height: 1.2em; font-size: .85rem; color: var(--err); margin-top: 8px; }
+  .hint { font-size: .78rem; color: var(--muted); margin-top: 4px; }
+  .breakdown { margin-top: 28px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .brow { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; font-variant-numeric: tabular-nums; }
+  .brow + .brow { border-top: 1px solid var(--border); }
+  .brow .what small { display: block; color: var(--muted); font-size: .78rem; margin-top: 2px; }
+  .brow .val { font-weight: 600; white-space: nowrap; }
+  .brow.total { background: var(--tile); font-size: 1.2rem; font-weight: 700; }
+  .brow.total .val { font-size: 1.5rem; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+  .toolbar select { width: auto; }
+  .note {
+    margin-top: 20px; padding: 12px 14px; background: var(--info-bg); border: 1px solid var(--info-border);
+    border-radius: 10px; font-size: .84rem; line-height: 1.5;
+  }
+
+  /* ---------- Printable quote (hidden on screen) ---------- */
+  .print-sheet { display: none; }
+
+  @media (max-width: 640px) {
+    body { padding: 12px; }
+    .app { padding: 18px; }
+    .grid3, .grid2 { grid-template-columns: 1fr; }
+    .head { display: none; }
+    .line { grid-template-columns: 1fr 1fr; padding-bottom: 10px; border-bottom: 1px dashed var(--border); }
+    .line > :first-child { grid-column: 1 / -1; }
+    .line .amt { text-align: left; }
+    .line.exp { grid-template-columns: 1fr 34px; }
+    .line.exp > :first-child { grid-column: 1 / -1; }
+    .line.exp .amt-in { grid-column: 1 / 2; }
+  }
+
+  @media print {
+    @page { margin: 16mm; }
+    html, body { background: #fff !important; color: #000 !important; }
+    body { display: block; padding: 0; min-height: 0; }
+    .app { display: none !important; }
+    .print-sheet { display: block; color: #000; font-size: 11pt; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .ps-title { font-size: 22pt; font-weight: 700; margin: 0 0 2pt; }
+    .ps-project { font-size: 13pt; color: #333; margin-bottom: 14pt; }
+    .ps-meta { display: flex; justify-content: space-between; gap: 20pt; margin-bottom: 18pt; padding-bottom: 10pt; border-bottom: 2px solid #000; }
+    .ps-meta div small { display: block; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .08em; color: #555; }
+    .ps-meta div span { font-weight: 600; }
+    .ps-h { font-size: 11pt; font-weight: 700; margin: 16pt 0 5pt; text-transform: uppercase; letter-spacing: .06em; }
+    .ps-table { width: 100%; border-collapse: collapse; }
+    .ps-table th { text-align: right; font-size: 9pt; text-transform: uppercase; letter-spacing: .05em; color: #444; border-bottom: 1px solid #000; padding: 4pt 6pt; }
+    .ps-table td { text-align: right; padding: 5pt 6pt; border-bottom: 1px solid #ccc; font-variant-numeric: tabular-nums; }
+    .ps-table th:first-child, .ps-table td:first-child { text-align: left; }
+    .ps-table tr { page-break-inside: avoid; }
+    .ps-table tr.sub td { font-weight: 600; border-bottom: 1px solid #000; }
+    .ps-summary { margin-top: 18pt; margin-left: auto; width: 60%; }
+    .ps-summary .r { display: flex; justify-content: space-between; padding: 4pt 0; border-bottom: 1px solid #ccc; font-variant-numeric: tabular-nums; }
+    .ps-summary .r small { color: #555; }
+    .ps-summary .t { display: flex; justify-content: space-between; padding: 8pt 6pt; margin-top: 6pt; background: #eee; font-size: 14pt; font-weight: 700; }
+    .ps-notes { margin-top: 18pt; font-size: 10pt; white-space: pre-wrap; }
+    .ps-foot { margin-top: 18pt; font-size: 8.5pt; color: #555; border-top: 1px solid #ccc; padding-top: 6pt; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <h1>Freelance Quote Calculator</h1>
+  <div class="sub">Build an itemised quote from tasks, hours and rates, with optional expenses and a contingency on labour.</div>
+
+  <div class="grid3">
+    <div><label for="project">Project name</label><input type="text" id="project" maxlength="80" placeholder="e.g. Website redesign" value="Website redesign"></div>
+    <div><label for="client">Client</label><input type="text" id="client" maxlength="80" placeholder="Client or company" value="Example Client Ltd"></div>
+    <div><label for="freelancer">Prepared by</label><input type="text" id="freelancer" maxlength="80" placeholder="Your name or business"></div>
+  </div>
+  <div class="grid3">
+    <div><label for="qdate">Quote date</label><input type="date" id="qdate"></div>
+    <div>
+      <label for="currency">Currency</label>
+      <select id="currency" style="width:100%">
+        <option value="USD">US dollar (USD)</option>
+        <option value="INR">Indian rupee (INR)</option>
+        <option value="EUR">Euro (EUR)</option>
+        <option value="GBP">British pound (GBP)</option>
+      </select>
+    </div>
+    <div>
+      <label for="contingency">Contingency (% of labour)</label>
+      <input type="text" id="contingency" inputmode="decimal" autocomplete="off" value="10">
+    </div>
+  </div>
+
+  <h2>Labour <span class="sect-total" id="labourSmall"></span></h2>
+  <div class="head"><span>Task</span><span>Hours</span><span>Rate / hour</span><span class="r">Amount</span><span></span></div>
+  <div id="itemList"></div>
+  <button type="button" id="addItem">+ Add task</button>
+
+  <h2>Expenses (optional) <span class="sect-total" id="expSmall"></span></h2>
+  <div class="head exp"><span>Description</span><span>Amount</span><span></span></div>
+  <div id="expList"></div>
+  <button type="button" id="addExp">+ Add expense</button>
+
+  <div class="msg" id="msg" role="alert"></div>
+
+  <h2>Quote breakdown</h2>
+  <div class="breakdown">
+    <div class="brow"><div class="what">Labour subtotal<small id="labourNote"></small></div><div class="val" id="bLabour">—</div></div>
+    <div class="brow"><div class="what">Contingency<small id="contNote"></small></div><div class="val" id="bCont">—</div></div>
+    <div class="brow"><div class="what">Expenses<small>Not included in the contingency</small></div><div class="val" id="bExp">—</div></div>
+    <div class="brow total"><div class="what">Final quote</div><div class="val" id="bTotal">—</div></div>
+  </div>
+
+  <label for="notes" style="margin-top:18px">Notes or terms (printed on the quote)</label>
+  <textarea id="notes" maxlength="800" placeholder="e.g. Payment terms, validity period, what is excluded">This quote is valid for 30 days. Taxes are not included.</textarea>
+
+  <div class="actions">
+    <button type="button" class="primary" id="printBtn">Print or save as PDF</button>
+    <button type="button" id="clearBtn">Clear all rows</button>
+  </div>
+  <div class="hint">In the print dialog, choose “Save as PDF” as the destination to keep a copy.</div>
+
+  <div class="note">
+    Each task amount is hours × hourly rate, rounded to the nearest cent. Contingency is the chosen percentage of the labour subtotal only, so expenses are added afterwards without a contingency. All figures are estimates and exclude taxes.
+  </div>
+</div>
+
+<!-- Printable quote: filled by script, visible only when printing -->
+<div class="print-sheet" id="printSheet"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var curEl = $("currency");
+
+  var items = [], expenses = [], nextId = 1;
+
+  /* ---------- Parsing (exact, BigInt) ---------- */
+  function parseScaled(str, max) {
+    var s = String(str).trim().replace(/,/g, "");
+    if (s === "") return 0n;
+    if (!/^(\d+(\.\d{1,2})?|\.\d{1,2})$/.test(s)) return null;
+    var parts = s.split(".");
+    var whole = parts[0] === "" ? 0n : BigInt(parts[0]);
+    var frac = parts[1] ? BigInt((parts[1] + "00").slice(0, 2)) : 0n;
+    var v = whole * 100n + frac;
+    return v > max ? null : v;
+  }
+  var MAX_HOURS = 10000000n;     // 100,000.00 hours (scaled by 100)
+  var MAX_MONEY = 100000000000n; // 1,000,000,000.00
+  var MAX_PCT = 10000n;          // 100.00%
+
+  function parseHours(s) { return parseScaled(s, MAX_HOURS); }
+  function parseMoney(s) { return parseScaled(s, MAX_MONEY); }
+  function parsePct(s) { return parseScaled(s, MAX_PCT); }
+
+  /* ---------- Formatting ---------- */
+  function money(cents) {
+    var cur = curEl.value, symbol = cur + " ", decimal = ".";
+    try {
+      new Intl.NumberFormat(undefined, { style: "currency", currency: cur }).formatToParts(1.1).forEach(function (p) {
+        if (p.type === "currency") symbol = p.value;
+        if (p.type === "decimal") decimal = p.value;
+      });
+    } catch (e) {}
+    var neg = cents < 0n, a = neg ? -cents : cents;
+    var whole = a / 100n, frac = a % 100n, ws;
+    try { ws = new Intl.NumberFormat().format(whole); } catch (e) { ws = whole.toString(); }
+    return (neg ? "−" : "") + symbol + ws + decimal + String(frac).padStart(2, "0");
+  }
+  function hrs(h) {
+    var whole = h / 100n, frac = h % 100n;
+    var fs = frac === 0n ? "" : "." + String(frac).padStart(2, "0").replace(/0$/, "");
+    return whole.toString() + fs;
+  }
+  function pctStr(p) {
+    var whole = p / 100n, frac = p % 100n;
+    var fs = frac === 0n ? "" : "." + String(frac).padStart(2, "0").replace(/0$/, "");
+    return whole.toString() + fs + "%";
+  }
+
+  function lineAmount(h, r) { return (h * r + 50n) / 100n; }          // hours(×100) × rate(cents), rounded half up
+  function contAmount(labour, p) { return (labour * p + 5000n) / 10000n; } // labour × pct(×100), rounded half up
+
+  /* ---------- DOM helpers ---------- */
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+
+  function textInput(value, placeholder, label, maxLen) {
+    var i = document.createElement("input");
+    i.type = "text";
+    i.value = value;
+    i.placeholder = placeholder;
+    i.setAttribute("aria-label", label);
+    if (maxLen) i.maxLength = maxLen;
+    return i;
+  }
+  function numInput(value, placeholder, label) {
+    var i = textInput(value, placeholder, label);
+    i.inputMode = "decimal";
+    i.autocomplete = "off";
+    return i;
+  }
+  function delBtn(onClick, label) {
+    var b = el("button", "del", "×");
+    b.type = "button";
+    b.title = label;
+    b.setAttribute("aria-label", label);
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  /* ---------- Rows ---------- */
+  function addItem(name, h, r) {
+    var lastRate = items.length ? items[items.length - 1].rText : "";
+    items.push({ id: nextId++, name: name || "", hText: h || "", rText: r != null ? r : lastRate, amtEl: null });
+    renderItems(); update();
+  }
+  function addExpense(name, a) {
+    expenses.push({ id: nextId++, name: name || "", aText: a || "" });
+    renderExpenses(); update();
+  }
+
+  function renderItems() {
+    var box = $("itemList");
+    clear(box);
+    if (!items.length) { box.appendChild(el("div", "empty", "No tasks yet. Add your first task below.")); return; }
+    items.forEach(function (it) {
+      var line = el("div", "line");
+      var n = textInput(it.name, "Task name", "Task name", 80);
+      n.addEventListener("input", function () { it.name = n.value; update(); });
+      var h = numInput(it.hText, "0", "Estimated hours");
+      h.addEventListener("input", function () { it.hText = h.value; update(); });
+      var r = numInput(it.rText, "0.00", "Hourly rate");
+      r.addEventListener("input", function () { it.rText = r.value; update(); });
+      it.amtEl = el("div", "amt", "—");
+      it.hIn = h; it.rIn = r;
+      line.appendChild(n); line.appendChild(h); line.appendChild(r); line.appendChild(it.amtEl);
+      line.appendChild(delBtn(function () {
+        items = items.filter(function (x) { return x.id !== it.id; });
+        renderItems(); update();
+      }, "Remove task"));
+      box.appendChild(line);
+    });
+  }
+
+  function renderExpenses() {
+    var box = $("expList");
+    clear(box);
+    if (!expenses.length) { box.appendChild(el("div", "empty", "No expenses. Add any costs you will pass on to the client.")); return; }
+    expenses.forEach(function (ex) {
+      var line = el("div", "line exp");
+      var n = textInput(ex.name, "Expense description", "Expense description", 80);
+      n.addEventListener("input", function () { ex.name = n.value; update(); });
+      var a = numInput(ex.aText, "0.00", "Expense amount");
+      a.className = "amt-in";
+      a.addEventListener("input", function () { ex.aText = a.value; update(); });
+      ex.aIn = a;
+      line.appendChild(n); line.appendChild(a);
+      line.appendChild(delBtn(function () {
+        expenses = expenses.filter(function (x) { return x.id !== ex.id; });
+        renderExpenses(); update();
+      }, "Remove expense"));
+      box.appendChild(line);
+    });
+  }
+
+  /* ---------- Calculation + rendering ---------- */
+  function formatDate(v) {
+    if (!v) return "";
+    var p = v.split("-").map(Number);
+    try {
+      return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+    } catch (e) { return v; }
+  }
+
+  function update() {
+    var bad = 0;
+
+    // Labour
+    var labour = 0n, totalH = 0n;
+    var rows = [];
+    items.forEach(function (it) {
+      var h = parseHours(it.hText), r = parseMoney(it.rText);
+      if (it.hIn) it.hIn.className = h === null ? "invalid" : "";
+      if (it.rIn) it.rIn.className = r === null ? "invalid" : "";
+      if (h === null || r === null) { bad++; if (it.amtEl) it.amtEl.textContent = "—"; return; }
+      var amt = lineAmount(h, r);
+      if (it.amtEl) it.amtEl.textContent = money(amt);
+      labour += amt; totalH += h;
+      if (it.name.trim() || amt > 0n || h > 0n) rows.push({ name: it.name.trim() || "Untitled task", h: h, r: r, amt: amt });
+    });
+
+    // Expenses
+    var expTotal = 0n, expRows = [];
+    expenses.forEach(function (ex) {
+      var a = parseMoney(ex.aText);
+      if (ex.aIn) ex.aIn.className = a === null ? "invalid" : "";
+      if (a === null) { bad++; return; }
+      expTotal += a;
+      if (ex.name.trim() || a > 0n) expRows.push({ name: ex.name.trim() || "Expense", amt: a });
+    });
+
+    // Contingency
+    var p = parsePct($("contingency").value);
+    var contEl = $("contingency");
+    contEl.className = p === null ? "invalid" : "";
+    var pctUsed = 0n;
+    if (p === null) { bad++; } else { pctUsed = p; }
+    var cont = contAmount(labour, pctUsed);
+
+    var total = labour + cont + expTotal;
+
+    $("msg").textContent = bad
+      ? "Some entries are invalid (use non-negative numbers with up to two decimals; contingency 0 to 100). Highlighted fields are not counted."
+      : "";
+
+    $("labourSmall").textContent = money(labour);
+    $("expSmall").textContent = money(expTotal);
+    $("bLabour").textContent = money(labour);
+    $("labourNote").textContent = hrs(totalH) + (totalH === 100n ? " hour" : " hours") + " across " + rows.length + (rows.length === 1 ? " task" : " tasks");
+    $("bCont").textContent = money(cont);
+    $("contNote").textContent = pctStr(pctUsed) + " of the labour subtotal (" + money(labour) + ")";
+    $("bExp").textContent = money(expTotal);
+    $("bTotal").textContent = money(total);
+
+    buildPrint(rows, expRows, labour, totalH, cont, pctUsed, expTotal, total);
+  }
+
+  function buildPrint(rows, expRows, labour, totalH, cont, pctUsed, expTotal, total) {
+    var ps = $("printSheet");
+    clear(ps);
+
+    ps.appendChild(el("div", "ps-title", "Quote"));
+    ps.appendChild(el("div", "ps-project", $("project").value.trim() || "Untitled project"));
+
+    var meta = el("div", "ps-meta");
+    [["Prepared for", $("client").value.trim() || "—"],
+     ["Prepared by", $("freelancer").value.trim() || "—"],
+     ["Date", formatDate($("qdate").value) || "—"]].forEach(function (m) {
+      var d = el("div");
+      d.appendChild(el("small", null, m[0]));
+      d.appendChild(el("span", null, m[1]));
+      meta.appendChild(d);
+    });
+    ps.appendChild(meta);
+
+    ps.appendChild(el("div", "ps-h", "Labour"));
+    var t = el("table", "ps-table");
+    var thead = el("thead"), hr = el("tr");
+    ["Task", "Hours", "Rate", "Amount"].forEach(function (h) { hr.appendChild(el("th", null, h)); });
+    thead.appendChild(hr); t.appendChild(thead);
+    var tb = el("tbody");
+    if (!rows.length) {
+      var er = el("tr"); var ec = el("td", null, "No labour items"); ec.colSpan = 4; er.appendChild(ec); tb.appendChild(er);
+    }
+    rows.forEach(function (r) {
+      var tr = el("tr");
+      tr.appendChild(el("td", null, r.name));
+      tr.appendChild(el("td", null, hrs(r.h)));
+      tr.appendChild(el("td", null, money(r.r)));
+      tr.appendChild(el("td", null, money(r.amt)));
+      tb.appendChild(tr);
+    });
+    var sr = el("tr", "sub");
+    sr.appendChild(el("td", null, "Labour subtotal"));
+    sr.appendChild(el("td", null, hrs(totalH)));
+    sr.appendChild(el("td", null, ""));
+    sr.appendChild(el("td", null, money(labour)));
+    tb.appendChild(sr);
+    t.appendChild(tb); ps.appendChild(t);
+
+    if (expRows.length) {
+      ps.appendChild(el("div", "ps-h", "Expenses"));
+      var t2 = el("table", "ps-table");
+      var h2 = el("thead"), hr2 = el("tr");
+      ["Description", "Amount"].forEach(function (h) { hr2.appendChild(el("th", null, h)); });
+      h2.appendChild(hr2); t2.appendChild(h2);
+      var b2 = el("tbody");
+      expRows.forEach(function (x) {
+        var tr = el("tr");
+        tr.appendChild(el("td", null, x.name));
+        tr.appendChild(el("td", null, money(x.amt)));
+        b2.appendChild(tr);
+      });
+      var s2 = el("tr", "sub");
+      s2.appendChild(el("td", null, "Expenses subtotal"));
+      s2.appendChild(el("td", null, money(expTotal)));
+      b2.appendChild(s2);
+      t2.appendChild(b2); ps.appendChild(t2);
+    }
+
+    var sum = el("div", "ps-summary");
+    function srow(label, note, val) {
+      var r = el("div", "r");
+      var l = el("span", null, label);
+      if (note) { l.appendChild(document.createElement("br")); l.appendChild(el("small", null, note)); }
+      r.appendChild(l);
+      r.appendChild(el("span", null, val));
+      sum.appendChild(r);
+    }
+    srow("Labour subtotal", "", money(labour));
+    srow("Contingency", pctStr(pctUsed) + " of labour", money(cont));
+    srow("Expenses", "", money(expTotal));
+    var tot = el("div", "t");
+    tot.appendChild(el("span", null, "Total quote"));
+    tot.appendChild(el("span", null, money(total)));
+    sum.appendChild(tot);
+    ps.appendChild(sum);
+
+    var notes = $("notes").value.trim();
+    if (notes) {
+      ps.appendChild(el("div", "ps-h", "Notes and terms"));
+      ps.appendChild(el("div", "ps-notes", notes));
+    }
+    ps.appendChild(el("div", "ps-foot",
+      "Task amounts are hours × hourly rate, rounded to the nearest cent. Contingency applies to labour only. This quote is an estimate."));
+  }
+
+  /* ---------- Setup ---------- */
+  function setToday() {
+    var d = new Date();
+    $("qdate").value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  function loadSample() {
+    items = []; expenses = []; nextId = 1;
+    [["Discovery and planning", "6", "60"], ["Design (layouts and style)", "14", "60"], ["Development", "26.5", "75"], ["Testing and launch", "5", "75"]]
+      .forEach(function (x) { items.push({ id: nextId++, name: x[0], hText: x[1], rText: x[2], amtEl: null }); });
+    [["Stock photography licences", "45.00"], ["Hosting for one year", "120.00"]]
+      .forEach(function (x) { expenses.push({ id: nextId++, name: x[0], aText: x[1] }); });
+    renderItems(); renderExpenses(); update();
+  }
+
+  $("addItem").addEventListener("click", function () { addItem("", "", null); });
+  $("addExp").addEventListener("click", function () { addExpense("", ""); });
+  $("clearBtn").addEventListener("click", function () {
+    items = []; expenses = [];
+    renderItems(); renderExpenses(); update();
+  });
+  $("printBtn").addEventListener("click", function () {
+    update();
+    window.print();
+  });
+  ["project", "client", "freelancer", "qdate", "contingency", "notes"].forEach(function (id) {
+    $(id).addEventListener("input", update);
+  });
+  curEl.addEventListener("change", update);
+
+  setToday();
+  loadSample();
+})();
+</script>
+</body>
+</html>

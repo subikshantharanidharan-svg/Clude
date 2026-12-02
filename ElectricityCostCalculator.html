@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electricity Cost Calculator</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #1d2433;
+    --muted: #6b7488;
+    --accent: #3b5bdb;
+    --tile: #eef1fb;
+    --border: #d9deec;
+    --err: #e03131;
+    --info-bg: #eef4ff;
+    --info-border: #b9ccf5;
+    --note-bg: #fff8e6;
+    --note-border: #f0c14b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151d;
+      --card: #1b2030;
+      --text: #e8ebf5;
+      --muted: #98a1b8;
+      --accent: #7c93ff;
+      --tile: #252b40;
+      --border: #333a54;
+      --err: #ff8787;
+      --info-bg: #1f2a45;
+      --info-border: #3a4a7a;
+      --note-bg: #332b12;
+      --note-border: #8a7125;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .card {
+    width: 100%;
+    max-width: 760px;
+    height: fit-content;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.08);
+  }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; }
+  h2 { font-size: 1.05rem; margin: 26px 0 10px; }
+  .sub { color: var(--muted); font-size: .9rem; margin-bottom: 20px; }
+  label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: 5px; }
+  input[type="text"], select {
+    width: 100%;
+    padding: 9px 12px;
+    font-size: .95rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--text);
+    min-width: 0;
+  }
+  input.invalid { border-color: var(--err); }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button {
+    padding: 9px 14px;
+    font-size: .9rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--tile);
+    color: var(--text);
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 8px; }
+  .hint { font-size: .75rem; color: var(--muted); margin-top: 4px; }
+  .head, .line { display: grid; grid-template-columns: 1fr 90px 90px 120px 120px 34px; gap: 8px; align-items: center; }
+  .head { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; }
+  .head .r { text-align: right; }
+  .line { margin-bottom: 8px; }
+  .out { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; word-break: break-word; }
+  .out small { display: block; font-weight: 400; font-size: .72rem; color: var(--muted); }
+  .del { padding: 7px 0; color: var(--muted); font-size: 1.05rem; line-height: 1; }
+  .del:hover { color: var(--err); }
+  .empty { font-size: .9rem; color: var(--muted); padding: 4px 0 10px; }
+  .msg { min-height: 1.2em; font-size: .85rem; color: var(--err); margin-top: 8px; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .summary { margin-top: 26px; }
+  .main-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .main { background: var(--tile); border-radius: 12px; padding: 18px; text-align: center; }
+  .lbl { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .main .big { font-size: 2.1rem; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 4px; word-break: break-word; }
+  .main .small { margin-top: 4px; font-size: .82rem; color: var(--muted); }
+  .detail { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+  .tile { background: var(--tile); border-radius: 12px; padding: 12px 14px; }
+  .tile .val { font-size: 1.05rem; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; word-break: break-word; }
+  .how { margin-top: 12px; padding: 12px 14px; background: var(--info-bg); border: 1px solid var(--info-border); border-radius: 10px; font-size: .85rem; line-height: 1.55; }
+  .note {
+    margin-top: 22px; padding: 14px 16px; background: var(--note-bg); border: 1px solid var(--note-border);
+    border-radius: 10px; font-size: .85rem; line-height: 1.55;
+  }
+  .note b { display: block; margin-bottom: 4px; }
+  @media (max-width: 640px) {
+    body { padding: 12px; }
+    .card { padding: 18px; }
+    .grid3, .main-grid, .detail { grid-template-columns: 1fr; }
+    .head { display: none; }
+    .line { grid-template-columns: 1fr 1fr 1fr 34px; padding-bottom: 10px; border-bottom: 1px dashed var(--border); }
+    .line > :first-child { grid-column: 1 / -1; }
+    .line .out { text-align: left; }
+    .main .big { font-size: 1.8rem; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Electricity Cost Calculator</h1>
+  <div class="sub">Estimate how much energy your appliances use and what it costs over a period.</div>
+
+  <div class="grid3">
+    <div>
+      <label for="price">Electricity price per kWh</label>
+      <input type="text" id="price" inputmode="decimal" autocomplete="off" value="0.15">
+      <div class="hint">Up to four decimals, for example 0.1275.</div>
+    </div>
+    <div>
+      <label for="days">Number of days</label>
+      <input type="text" id="days" inputmode="numeric" autocomplete="off" value="30">
+      <div class="hint">Applies to every appliance below.</div>
+    </div>
+    <div>
+      <label for="currency">Currency</label>
+      <select id="currency">
+        <option value="USD">US dollar (USD)</option>
+        <option value="INR">Indian rupee (INR)</option>
+        <option value="EUR">Euro (EUR)</option>
+        <option value="GBP">British pound (GBP)</option>
+      </select>
+    </div>
+  </div>
+
+  <h2>Appliances</h2>
+  <div class="head">
+    <span>Appliance</span><span>Power (W)</span><span>Hours / day</span>
+    <span class="r">Energy</span><span class="r">Cost</span><span></span>
+  </div>
+  <div id="list"></div>
+  <div class="actions">
+    <button type="button" id="add">+ Add appliance</button>
+    <button type="button" id="clear">Clear all</button>
+  </div>
+  <div class="hint" style="margin-top:8px">For an appliance that is used only some days, enter its average hours per day across the whole period.</div>
+
+  <div class="msg" id="msg" role="alert"></div>
+
+  <div class="summary">
+    <div class="main-grid">
+      <div class="main">
+        <div class="lbl">Total energy consumption</div>
+        <div class="big" id="totalKwh">—</div>
+        <div class="small" id="kwhSmall"></div>
+      </div>
+      <div class="main">
+        <div class="lbl">Estimated total cost</div>
+        <div class="big" id="totalCost">—</div>
+        <div class="small" id="costSmall"></div>
+      </div>
+    </div>
+    <div class="detail">
+      <div class="tile"><div class="lbl">Appliances counted</div><div class="val" id="count">—</div></div>
+      <div class="tile"><div class="lbl">Average per day</div><div class="val" id="perDay">—</div></div>
+      <div class="tile"><div class="lbl">Combined power if all on</div><div class="val" id="allOn">—</div></div>
+    </div>
+    <div class="how">
+      Energy (kWh) = power in watts ÷ 1,000 × hours per day × number of days. Cost = energy × price per kWh, rounded to the nearest cent for each appliance. The total cost is the sum of those rounded appliance costs.
+    </div>
+  </div>
+
+  <div class="note">
+    <b>What this estimate assumes</b>
+    It assumes a constant tariff: one flat price for every kWh, at all times of day and at any level of use. It does not include fixed charges such as standing, service or meter fees, nor taxes, surcharges, tiered or time-of-use rates, or standby power. Appliances are assumed to draw their rated power whenever they are on, but many draw less, so the real figure may be lower. Check your bill for exact rates.
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var curEl = $("currency");
+
+  var appliances = [], nextId = 1;
+
+  /* ---------- Parsing: exact decimal to scaled BigInt ---------- */
+  function parseDec(str, decimals, max, emptyIsZero) {
+    var s = String(str).trim().replace(/,/g, "");
+    if (s === "") return emptyIsZero ? 0n : null;
+    var re = new RegExp("^(\\d+(\\.\\d{1," + decimals + "})?|\\.\\d{1," + decimals + "})$");
+    if (!re.test(s)) return null;
+    var parts = s.split(".");
+    var whole = parts[0] === "" ? 0n : BigInt(parts[0]);
+    var frac = parts[1] ? BigInt((parts[1] + "0".repeat(decimals)).slice(0, decimals)) : 0n;
+    var v = whole * (10n ** BigInt(decimals)) + frac;
+    return v > max ? null : v;
+  }
+
+  /* ---------- Formatting ---------- */
+  function symbolInfo() {
+    var cur = curEl.value, symbol = cur + " ", decimal = ".";
+    try {
+      new Intl.NumberFormat(undefined, { style: "currency", currency: cur }).formatToParts(1.1).forEach(function (p) {
+        if (p.type === "currency") symbol = p.value;
+        if (p.type === "decimal") decimal = p.value;
+      });
+    } catch (e) {}
+    return { symbol: symbol, decimal: decimal };
+  }
+  function groupInt(n) {
+    try { return new Intl.NumberFormat().format(n); } catch (e) { return n.toString(); }
+  }
+  // value is a BigInt scaled by 10^scale; shows at least minFrac decimals.
+  function moneyScaled(value, scale, minFrac) {
+    var si = symbolInfo();
+    var neg = value < 0n, a = neg ? -value : value;
+    var pow = 10n ** BigInt(scale);
+    var whole = a / pow;
+    var frac = String(a % pow).padStart(scale, "0");
+    while (frac.length > minFrac && frac.charAt(frac.length - 1) === "0") frac = frac.slice(0, -1);
+    return (neg ? "−" : "") + si.symbol + groupInt(whole) + (frac ? si.decimal + frac : "");
+  }
+  function money(cents) { return moneyScaled(cents, 2, 2); }
+
+  // milli = value in thousandths
+  function fmtMilli(milli, unit) {
+    var whole = milli / 1000n, frac = String(milli % 1000n).padStart(3, "0").replace(/0+$/, "");
+    var si = symbolInfo();
+    return groupInt(whole) + (frac ? si.decimal + frac : "") + (unit ? " " + unit : "");
+  }
+  function fmtScaled(v, scale, unit) {
+    var pow = 10n ** BigInt(scale);
+    var whole = v / pow, frac = String(v % pow).padStart(scale, "0").replace(/0+$/, "");
+    var si = symbolInfo();
+    return groupInt(whole) + (frac ? si.decimal + frac : "") + (unit ? " " + unit : "");
+  }
+
+  /* ---------- Core math (exact) ---------- */
+  // watts×100, hours×100, days (integer) → numerator where kWh = num / 1e7
+  function energyNum(w100, h100, days) { return w100 * h100 * days; }
+  function numToMilli(num) { return (num + 5000n) / 10000n; }               // thousandths of kWh, rounded
+  function costCents(num, p10k) { return (num * p10k + 500000000n) / 1000000000n; } // cents, rounded half up
+
+  /* ---------- DOM helpers ---------- */
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function input(value, placeholder, label, numeric, maxLen) {
+    var i = document.createElement("input");
+    i.type = "text"; i.value = value; i.placeholder = placeholder;
+    i.setAttribute("aria-label", label);
+    if (numeric) { i.inputMode = "decimal"; i.autocomplete = "off"; }
+    if (maxLen) i.maxLength = maxLen;
+    return i;
+  }
+
+  /* ---------- Rows ---------- */
+  function addAppliance(name, w, h) {
+    appliances.push({ id: nextId++, name: name || "", w: w || "", h: h || "" });
+    render(); update();
+  }
+
+  function render() {
+    var box = $("list");
+    clear(box);
+    if (!appliances.length) {
+      box.appendChild(el("div", "empty", "No appliances yet. Add one to start."));
+      return;
+    }
+    appliances.forEach(function (a) {
+      var line = el("div", "line");
+      var n = input(a.name, "e.g. Refrigerator", "Appliance name", false, 50);
+      n.addEventListener("input", function () { a.name = n.value; update(); });
+      var w = input(a.w, "0", "Power in watts", true);
+      w.addEventListener("input", function () { a.w = w.value; update(); });
+      var h = input(a.h, "0", "Hours used per day", true);
+      h.addEventListener("input", function () { a.h = h.value; update(); });
+      a.wIn = w; a.hIn = h;
+      a.eEl = el("div", "out", "—");
+      a.cEl = el("div", "out", "—");
+      var del = el("button", "del", "×");
+      del.type = "button"; del.title = "Remove appliance"; del.setAttribute("aria-label", "Remove appliance");
+      del.addEventListener("click", function () {
+        appliances = appliances.filter(function (x) { return x.id !== a.id; });
+        render(); update();
+      });
+      [n, w, h, a.eEl, a.cEl, del].forEach(function (c) { line.appendChild(c); });
+      box.appendChild(line);
+    });
+  }
+
+  /* ---------- Update ---------- */
+  var MAX_W = 100000000n;   // 1,000,000.00 W (×100)
+  var MAX_H = 2400n;        // 24.00 h (×100)
+  var MAX_PRICE = 10000000n; // 1,000.0000 per kWh (×10000)
+
+  function update() {
+    var bad = 0, priceEl = $("price"), daysEl = $("days");
+    priceEl.className = ""; daysEl.className = "";
+
+    var p10k = parseDec(priceEl.value, 4, MAX_PRICE, false);
+    if (p10k === null) { priceEl.className = "invalid"; bad++; }
+
+    var daysTxt = daysEl.value.trim();
+    var days = /^\d+$/.test(daysTxt) ? BigInt(daysTxt) : null;
+    if (days === null || days < 1n || days > 3650n) { daysEl.className = "invalid"; days = null; bad++; }
+
+    var totalNum = 0n, totalCents = 0n, totalW100 = 0n, counted = 0;
+    var rows = [];
+
+    appliances.forEach(function (a) {
+      var w = parseDec(a.w, 2, MAX_W, true);
+      var h = parseDec(a.h, 2, MAX_H, true);
+      if (a.wIn) a.wIn.className = w === null ? "invalid" : "";
+      if (a.hIn) a.hIn.className = h === null ? "invalid" : "";
+      if (w === null || h === null) { bad++; if (a.eEl) { a.eEl.textContent = "—"; a.cEl.textContent = "—"; } return; }
+      if (days === null || p10k === null) { if (a.eEl) { a.eEl.textContent = "—"; a.cEl.textContent = "—"; } return; }
+
+      var num = energyNum(w, h, days);
+      var cents = costCents(num, p10k);
+      var milli = numToMilli(num);
+      rows.push({ a: a, num: num, cents: cents, milli: milli });
+      totalNum += num; totalCents += cents; totalW100 += w; counted++;
+    });
+
+    // Per-row display with share of total energy
+    rows.forEach(function (r) {
+      r.a.eEl.textContent = fmtMilli(r.milli, "kWh");
+      if (totalNum > 0n) {
+        var share = (r.num * 1000n + totalNum / 2n) / totalNum; // tenths of a percent
+        var small = el("small", null, (Number(share) / 10).toFixed(1) + "% of total");
+        r.a.eEl.appendChild(small);
+      }
+      r.a.cEl.textContent = money(r.cents);
+    });
+
+    var msg = "";
+    if (bad) {
+      msg = "Some entries are invalid. Use non-negative numbers (watts up to two decimals, hours between 0 and 24, a whole number of days from 1 to 3,650, and a price with up to four decimals). Invalid rows are not counted.";
+    }
+    $("msg").textContent = msg;
+
+    if (days === null || p10k === null) {
+      ["totalKwh", "totalCost", "perDay", "allOn", "count"].forEach(function (id) { $(id).textContent = "—"; });
+      $("kwhSmall").textContent = ""; $("costSmall").textContent = "";
+      return;
+    }
+
+    var totalMilli = numToMilli(totalNum);
+    $("totalKwh").textContent = fmtMilli(totalMilli, "kWh");
+    $("kwhSmall").textContent = "over " + days + (days === 1n ? " day" : " days");
+    $("totalCost").textContent = money(totalCents);
+    $("costSmall").textContent = "at " + moneyScaled(p10k, 4, 2) + " per kWh";
+    $("count").textContent = String(counted);
+    $("perDay").textContent = fmtMilli(numToMilli(totalNum / days), "kWh") + " · " + money((totalCents * 10n + days * 5n) / (days * 10n));
+    $("allOn").textContent = fmtScaled(totalW100, 2, "W");
+  }
+
+  /* ---------- Setup ---------- */
+  function loadSample() {
+    appliances = []; nextId = 1;
+    [["Refrigerator", "150", "24"], ["LED lights (6 bulbs)", "60", "5"], ["Television", "100", "4"],
+     ["Air conditioner", "1500", "6"], ["Laptop", "60", "6"]].forEach(function (x) {
+      appliances.push({ id: nextId++, name: x[0], w: x[1], h: x[2] });
+    });
+    render(); update();
+  }
+
+  $("add").addEventListener("click", function () { addAppliance("", "", ""); });
+  $("clear").addEventListener("click", function () { appliances = []; render(); update(); });
+  $("price").addEventListener("input", update);
+  $("days").addEventListener("input", update);
+  curEl.addEventListener("change", update);
+
+  loadSample();
+})();
+</script>
+</body>
+</html>

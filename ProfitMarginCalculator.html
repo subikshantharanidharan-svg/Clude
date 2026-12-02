@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profit Margin Calculator</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #1d2433;
+    --muted: #6b7488;
+    --accent: #3b5bdb;
+    --accent2: #f08c00;
+    --pos: #2f9e44;
+    --neg: #e03131;
+    --tile: #eef1fb;
+    --border: #d9deec;
+    --info-bg: #eef4ff;
+    --info-border: #b9ccf5;
+    --na-bg: #f1f2f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151d;
+      --card: #1b2030;
+      --text: #e8ebf5;
+      --muted: #98a1b8;
+      --accent: #7c93ff;
+      --accent2: #ffa94d;
+      --pos: #51cf66;
+      --neg: #ff8787;
+      --tile: #252b40;
+      --border: #333a54;
+      --info-bg: #1f2a45;
+      --info-border: #3a4a7a;
+      --na-bg: #20253a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .card {
+    width: 100%;
+    max-width: 640px;
+    height: fit-content;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.08);
+  }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; }
+  h2 { font-size: 1.05rem; margin: 0 0 10px; }
+  .sub { color: var(--muted); font-size: .9rem; margin-bottom: 22px; }
+  label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: 5px; }
+  input, select {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--text);
+    min-width: 0;
+  }
+  input.invalid { border-color: var(--neg); }
+  input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field { margin-bottom: 14px; }
+  .error { color: var(--neg); font-size: .9rem; min-height: 1.3em; margin-bottom: 6px; }
+  .lbl { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .main { background: var(--tile); border-radius: 12px; padding: 20px; text-align: center; }
+  .main .big { font-size: 2.4rem; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 4px; word-break: break-word; }
+  .main .status { margin-top: 4px; font-size: .9rem; font-weight: 600; }
+  .pos { color: var(--pos); }
+  .neg { color: var(--neg); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .tile { background: var(--tile); border-radius: 12px; padding: 16px; }
+  .tile.na { background: var(--na-bg); }
+  .tile .val { font-size: 1.6rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .tile.na .val { color: var(--muted); }
+  .tile .small { font-size: .8rem; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+  .bar-wrap { margin-top: 16px; }
+  .bar-title { font-size: .8rem; color: var(--muted); margin-bottom: 6px; }
+  .bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--tile); }
+  .bar span { display: block; height: 100%; }
+  .legend { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); margin-top: 6px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+  .yours {
+    margin-top: 14px; padding: 12px 14px; border-radius: 10px;
+    background: var(--info-bg); border: 1px solid var(--info-border);
+    font-size: .88rem; line-height: 1.5;
+  }
+  .explain { margin-top: 26px; padding: 18px; border: 1px solid var(--border); border-radius: 12px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .col { background: var(--tile); border-radius: 10px; padding: 12px 14px; font-size: .87rem; line-height: 1.5; }
+  .col b { display: block; margin-bottom: 4px; }
+  .col code, .explain code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85em; }
+  .explain p { font-size: .87rem; line-height: 1.55; margin: 8px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 10px; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-bottom: 1px solid var(--border); }
+  tbody tr:nth-child(even) { background: var(--tile); }
+  .hidden { display: none; }
+  @media (max-width: 520px) {
+    .card { padding: 20px; }
+    .row, .grid, .cols { grid-template-columns: 1fr; }
+    .main .big { font-size: 1.9rem; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Profit Margin Calculator</h1>
+  <div class="sub">Enter your revenue and total costs to see profit, margin and markup.</div>
+
+  <div class="row">
+    <div class="field">
+      <label for="revenue">Revenue</label>
+      <input type="text" id="revenue" inputmode="decimal" autocomplete="off" value="15000">
+    </div>
+    <div class="field">
+      <label for="costs">Total costs</label>
+      <input type="text" id="costs" inputmode="decimal" autocomplete="off" value="10000">
+    </div>
+  </div>
+  <div class="field">
+    <label for="currency">Currency</label>
+    <select id="currency">
+      <option value="USD">US dollar (USD)</option>
+      <option value="INR">Indian rupee (INR)</option>
+      <option value="EUR">Euro (EUR)</option>
+      <option value="GBP">British pound (GBP)</option>
+    </select>
+  </div>
+
+  <div class="error" id="error" role="alert"></div>
+
+  <div id="results" class="hidden">
+    <div class="main">
+      <div class="lbl" id="profitLabel">Profit</div>
+      <div class="big" id="profit">—</div>
+      <div class="status" id="status"></div>
+    </div>
+
+    <div class="grid">
+      <div class="tile" id="marginTile">
+        <div class="lbl">Profit margin</div>
+        <div class="val" id="margin">—</div>
+        <div class="small" id="marginNote"></div>
+      </div>
+      <div class="tile" id="markupTile">
+        <div class="lbl">Markup</div>
+        <div class="val" id="markup">—</div>
+        <div class="small" id="markupNote"></div>
+      </div>
+    </div>
+
+    <div class="bar-wrap hidden" id="barWrap">
+      <div class="bar-title">How each unit of revenue is used</div>
+      <div class="bar" aria-hidden="true">
+        <span id="bCost" style="background: var(--accent2)"></span>
+        <span id="bProfit" style="background: var(--pos)"></span>
+      </div>
+      <div class="legend">
+        <span><span class="dot" style="background: var(--accent2)"></span>Costs <span id="pCost"></span></span>
+        <span><span class="dot" style="background: var(--pos)"></span>Profit <span id="pProfit"></span></span>
+      </div>
+    </div>
+
+    <div class="yours hidden" id="yours"></div>
+  </div>
+
+  <div class="explain">
+    <h2>Margin vs. markup</h2>
+    <div class="cols">
+      <div class="col">
+        <b>Profit margin</b>
+        Profit as a share of <b style="display:inline">revenue</b> (the selling side).<br>
+        <code>margin = profit ÷ revenue × 100</code><br>
+        It answers: “How much of each sale do I keep?” It can never be above 100%.
+      </div>
+      <div class="col">
+        <b>Markup</b>
+        Profit as a share of <b style="display:inline">costs</b> (the buying side).<br>
+        <code>markup = profit ÷ costs × 100</code><br>
+        It answers: “How much did I add on top of my cost?” It can exceed 100%.
+      </div>
+    </div>
+    <p>The two use the same profit but different bases, so for any profitable sale the markup is larger than the margin. A 50% markup is only a 33.3% margin, and a 100% markup is a 50% margin. Mixing them up is a common pricing mistake.</p>
+    <table>
+      <thead><tr><th>Cost</th><th>Sells for</th><th>Markup</th><th>Margin</th></tr></thead>
+      <tbody>
+        <tr><td>100</td><td>125</td><td>25%</td><td>20%</td></tr>
+        <tr><td>100</td><td>150</td><td>50%</td><td>33.3%</td></tr>
+        <tr><td>100</td><td>200</td><td>100%</td><td>50%</td></tr>
+        <tr><td>100</td><td>300</td><td>200%</td><td>66.7%</td></tr>
+      </tbody>
+    </table>
+    <p>When revenue is zero the margin is shown as “Not defined”, and when costs are zero the markup is shown as “Not defined”, because dividing by zero has no meaningful answer.</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var revEl = $("revenue"), costEl = $("costs"), curEl = $("currency");
+  var errorEl = $("error"), resultsEl = $("results");
+
+  var MAX_CENTS = 100000000000n; // 1,000,000,000.00
+
+  function parseCents(str) {
+    var s = String(str).trim().replace(/,/g, "");
+    if (!/^(\d+(\.\d{1,2})?|\.\d{1,2})$/.test(s)) return null;
+    var parts = s.split(".");
+    var whole = parts[0] === "" ? 0n : BigInt(parts[0]);
+    var frac = parts[1] ? BigInt((parts[1] + "00").slice(0, 2)) : 0n;
+    var c = whole * 100n + frac;
+    return c > MAX_CENTS ? null : c;
+  }
+
+  function money(cents) {
+    var cur = curEl.value, symbol = cur + " ", decimal = ".";
+    try {
+      new Intl.NumberFormat(undefined, { style: "currency", currency: cur }).formatToParts(1.1).forEach(function (p) {
+        if (p.type === "currency") symbol = p.value;
+        if (p.type === "decimal") decimal = p.value;
+      });
+    } catch (e) {}
+    var neg = cents < 0n;
+    var a = neg ? -cents : cents;
+    var whole = a / 100n, frac = a % 100n, ws;
+    try { ws = new Intl.NumberFormat().format(whole); } catch (e) { ws = whole.toString(); }
+    return (neg ? "−" : "") + symbol + ws + decimal + String(frac).padStart(2, "0");
+  }
+
+  // num/den as a percentage with two decimals, rounded half away from zero. den must be > 0.
+  function pct(num, den) {
+    var neg = num < 0n;
+    var a = neg ? -num : num;
+    var q = (a * 20000n / den + 1n) / 2n; // hundredths of a percent
+    var whole = q / 100n, frac = q % 100n;
+    var ws;
+    try { ws = new Intl.NumberFormat().format(whole); } catch (e) { ws = whole.toString(); }
+    var s = ws + "." + String(frac).padStart(2, "0") + "%";
+    return (neg && q !== 0n ? "−" : "") + s;
+  }
+
+  function fail(msg) {
+    errorEl.textContent = msg;
+    resultsEl.classList.add("hidden");
+  }
+
+  function setTile(tile, valEl, noteEl, text, note, defined) {
+    tile.className = "tile" + (defined ? "" : " na");
+    valEl.textContent = text;
+    noteEl.textContent = note;
+  }
+
+  function calculate() {
+    errorEl.textContent = "";
+    revEl.className = ""; costEl.className = "";
+
+    var rev = parseCents(revEl.value);
+    var cost = parseCents(costEl.value);
+    if (rev === null) { revEl.className = "invalid"; return fail("Enter revenue as a number of 0 or more, with up to two decimals."); }
+    if (cost === null) { costEl.className = "invalid"; return fail("Enter total costs as a number of 0 or more, with up to two decimals."); }
+
+    var profit = rev - cost;
+
+    // Profit
+    var profitEl = $("profit"), statusEl = $("status");
+    profitEl.textContent = money(profit);
+    var cls = profit > 0 ? " pos" : profit < 0 ? " neg" : "";
+    profitEl.className = "big" + cls;
+    statusEl.className = "status" + cls;
+    $("profitLabel").textContent = profit < 0 ? "Loss (revenue − costs)" : "Profit (revenue − costs)";
+    statusEl.textContent = profit > 0 ? "You are making a profit"
+      : profit < 0 ? "Costs exceed revenue, so this is a loss"
+      : (rev === 0n ? "No revenue and no costs entered" : "Break-even: revenue equals costs");
+
+    // Margin: only defined when revenue > 0
+    var marginTile = $("marginTile"), markupTile = $("markupTile");
+    if (rev > 0n) {
+      setTile(marginTile, $("margin"), $("marginNote"), pct(profit, rev),
+        "Profit ÷ revenue. You keep " + pct(profit, rev) + " of every sale.", true);
+    } else {
+      setTile(marginTile, $("margin"), $("marginNote"), "Not defined",
+        "Margin is measured against revenue, and revenue is zero, so there is nothing to divide by.", false);
+    }
+
+    // Markup: only defined when costs > 0
+    if (cost > 0n) {
+      setTile(markupTile, $("markup"), $("markupNote"), pct(profit, cost),
+        "Profit ÷ costs. Your price is " + pct(profit, cost) + " above cost.", true);
+    } else {
+      setTile(markupTile, $("markup"), $("markupNote"), "Not defined",
+        "Markup is measured against costs, and costs are zero, so there is nothing to divide by.", false);
+    }
+
+    // Bar: shown only when revenue > 0 and not a loss
+    var barWrap = $("barWrap");
+    if (rev > 0n && profit >= 0n) {
+      var cp = Number((cost * 10000n) / rev) / 100;
+      $("bCost").style.width = cp + "%";
+      $("bProfit").style.width = (100 - cp) + "%";
+      $("pCost").textContent = "(" + pct(cost, rev) + ")";
+      $("pProfit").textContent = "(" + pct(profit, rev) + ")";
+      barWrap.classList.remove("hidden");
+    } else {
+      barWrap.classList.add("hidden");
+    }
+
+    // Plain-language summary of the user's own numbers
+    var yours = $("yours");
+    if (rev > 0n && cost > 0n) {
+      yours.textContent = "In your numbers, a profit of " + money(profit) + " is " + pct(profit, rev) +
+        " of revenue (the margin) but " + pct(profit, cost) + " of costs (the markup). Same profit, different base.";
+      yours.classList.remove("hidden");
+    } else if (rev === 0n && cost > 0n) {
+      yours.textContent = "With no revenue, the loss equals your whole cost of " + money(cost) +
+        ". That is a markup of −100% (you recovered none of your costs), while the margin cannot be calculated.";
+      yours.classList.remove("hidden");
+    } else if (rev > 0n && cost === 0n) {
+      yours.textContent = "With no costs, all " + money(rev) +
+        " of revenue is profit, so the margin is 100%. The markup cannot be calculated because it would divide by zero costs.";
+      yours.classList.remove("hidden");
+    } else {
+      yours.classList.add("hidden");
+    }
+
+    resultsEl.classList.remove("hidden");
+  }
+
+  [revEl, costEl].forEach(function (e) { e.addEventListener("input", calculate); });
+  curEl.addEventListener("change", calculate);
+
+  calculate();
+})();
+</script>
+</body>
+</html>

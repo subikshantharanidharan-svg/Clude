@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expense Splitter</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #1d2433;
+    --muted: #6b7488;
+    --accent: #3b5bdb;
+    --pos: #2f9e44;
+    --neg: #e03131;
+    --tile: #eef1fb;
+    --border: #d9deec;
+    --note-bg: #fff8e6;
+    --note-border: #f0c14b;
+    --round-bg: #e7f0ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151d;
+      --card: #1b2030;
+      --text: #e8ebf5;
+      --muted: #98a1b8;
+      --accent: #7c93ff;
+      --pos: #51cf66;
+      --neg: #ff8787;
+      --tile: #252b40;
+      --border: #333a54;
+      --note-bg: #332b12;
+      --note-border: #8a7125;
+      --round-bg: #22304f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .card {
+    width: 100%;
+    max-width: 760px;
+    height: fit-content;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.08);
+  }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; }
+  h2 { font-size: 1.05rem; margin: 28px 0 10px; }
+  .sub { color: var(--muted); font-size: .9rem; margin-bottom: 8px; }
+  label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: 5px; }
+  input[type="text"], select {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--text);
+    min-width: 0;
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button {
+    padding: 10px 16px;
+    font-size: .95rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--tile);
+    color: var(--text);
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.small { padding: 4px 10px; font-size: .8rem; }
+  .inline { display: flex; gap: 10px; }
+  .inline input { flex: 1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; min-height: 30px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--tile); border: 1px solid var(--border);
+    border-radius: 999px; padding: 4px 6px 4px 12px; font-size: .9rem;
+  }
+  .chip button { border: none; background: transparent; padding: 0 6px; font-size: 1rem; line-height: 1; color: var(--muted); }
+  .chip button:hover { color: var(--neg); }
+  .row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .check {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--tile); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 10px; font-size: .9rem; cursor: pointer; color: var(--text); margin: 0;
+  }
+  .check input { width: auto; margin: 0; }
+  .msg { min-height: 1.3em; font-size: .88rem; margin-top: 8px; color: var(--neg); }
+  .muted { color: var(--muted); font-size: .9rem; }
+  .expense { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .expense-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+  .expense-title { font-weight: 600; word-break: break-word; }
+  .expense-amt { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .expense .line { font-size: .85rem; color: var(--muted); margin-top: 4px; line-height: 1.5; word-break: break-word; }
+  .expense .round {
+    margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--round-bg);
+    font-size: .83rem; line-height: 1.5;
+  }
+  .scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  th, td { padding: 9px 12px; text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; white-space: normal; word-break: break-word; }
+  thead th { background: var(--tile); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  tbody tr:nth-child(even) { background: var(--tile); }
+  .pos { color: var(--pos); font-weight: 600; }
+  .neg { color: var(--neg); font-weight: 600; }
+  .transfers { list-style: none; padding: 0; margin: 0; }
+  .transfers li {
+    display: flex; justify-content: space-between; gap: 10px;
+    padding: 12px 14px; margin-bottom: 8px; border-radius: 10px; background: var(--tile);
+  }
+  .transfers .amt { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .check-line { margin-top: 10px; font-size: .82rem; color: var(--muted); }
+  .note {
+    margin-top: 24px; padding: 14px 16px; background: var(--note-bg);
+    border: 1px solid var(--note-border); border-radius: 10px; font-size: .85rem; line-height: 1.5;
+  }
+  .note b { display: block; margin-bottom: 4px; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  @media (max-width: 560px) {
+    .card { padding: 20px; }
+    .row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Expense Splitter</h1>
+  <div class="sub">Add people, record who paid for what, and see how to settle up. Every amount is handled in whole cents.</div>
+
+  <div class="toolbar">
+    <label for="currency" style="margin:0; align-self:center;">Currency</label>
+    <select id="currency" style="width:auto;">
+      <option value="USD">US dollar (USD)</option>
+      <option value="EUR">Euro (EUR)</option>
+      <option value="GBP">British pound (GBP)</option>
+      <option value="INR">Indian rupee (INR)</option>
+    </select>
+    <button type="button" id="example">Load example</button>
+    <button type="button" id="reset">Reset all</button>
+  </div>
+
+  <h2>1. People</h2>
+  <div class="inline">
+    <input type="text" id="personName" maxlength="30" placeholder="Enter a name" aria-label="Person name">
+    <button type="button" id="addPerson" class="primary">Add person</button>
+  </div>
+  <div class="chips" id="people"></div>
+  <div class="msg" id="personMsg" role="alert"></div>
+
+  <h2>2. Add an expense</h2>
+  <div class="row">
+    <div>
+      <label for="desc">Description (optional)</label>
+      <input type="text" id="desc" maxlength="60" placeholder="e.g. Dinner">
+    </div>
+    <div>
+      <label for="payer">Paid by</label>
+      <select id="payer"></select>
+    </div>
+    <div>
+      <label for="amount">Amount</label>
+      <input type="text" id="amount" inputmode="decimal" placeholder="e.g. 45.90" autocomplete="off">
+    </div>
+  </div>
+  <label>Split equally among</label>
+  <div class="checks" id="participants"></div>
+  <button type="button" id="addExpense" class="primary">Add expense</button>
+  <div class="msg" id="expenseMsg" role="alert"></div>
+
+  <h2>3. Expenses</h2>
+  <div id="expenses"></div>
+
+  <h2>4. Balances</h2>
+  <div id="balances"></div>
+
+  <h2>5. Suggested payments to settle up</h2>
+  <div id="settlement"></div>
+
+  <div class="note">
+    <b>How this works</b>
+    Each expense is divided equally among its participants in whole cents. When the amount does not divide evenly, the leftover cents are given out one at a time to the first participants in the order the people were added, and each such adjustment is shown on the expense. A positive balance means the person is owed money; a negative balance means they owe money. The suggested payments come from a simple greedy method (largest debtor pays largest creditor). They settle every balance, but this method does not guarantee the smallest possible number of transfers.
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ---------- State ---------- */
+  var people = [];      // {id, name}
+  var expenses = [];    // {id, desc, payerId, cents, shares: [{id, cents, extra}]}
+  var selected = {};    // participant ids ticked in the form
+  var nextPersonId = 1, nextExpenseId = 1;
+
+  var MAX_CENTS = 10000000000; // 100,000,000.00
+
+  /* ---------- Helpers ---------- */
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+
+  function money(cents) {
+    var cur = $("currency").value;
+    var v = cents / 100;
+    try {
+      return new Intl.NumberFormat(undefined, { style: "currency", currency: cur }).format(v);
+    } catch (e) {
+      return cur + " " + v.toFixed(2);
+    }
+  }
+  function signedMoney(cents) {
+    return (cents > 0 ? "+" : "") + money(cents);
+  }
+
+  // Parse a typed amount into integer cents without using floating point.
+  function parseCents(str) {
+    var s = String(str).trim().replace(/,/g, "");
+    if (!/^(\d+(\.\d{1,2})?|\.\d{1,2})$/.test(s)) return null;
+    var parts = s.split(".");
+    var whole = parts[0] === "" ? 0 : parseInt(parts[0], 10);
+    var frac = parts[1] ? parseInt((parts[1] + "00").slice(0, 2), 10) : 0;
+    return whole * 100 + frac;
+  }
+
+  function personById(id) {
+    for (var i = 0; i < people.length; i++) if (people[i].id === id) return people[i];
+    return null;
+  }
+  function nameOf(id) { var p = personById(id); return p ? p.name : "?"; }
+  function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
+
+  /* ---------- People ---------- */
+  function addPerson() {
+    var msg = $("personMsg");
+    msg.textContent = "";
+    var name = $("personName").value.trim().replace(/\s+/g, " ");
+    if (!name) { msg.textContent = "Enter a name first."; return; }
+    for (var i = 0; i < people.length; i++) {
+      if (people[i].name.toLowerCase() === name.toLowerCase()) {
+        msg.textContent = "Someone named “" + people[i].name + "” has already been added.";
+        return;
+      }
+    }
+    var p = { id: nextPersonId++, name: name };
+    people.push(p);
+    selected[p.id] = true;
+    $("personName").value = "";
+    $("personName").focus();
+    renderAll();
+  }
+
+  function removePerson(id) {
+    var msg = $("personMsg");
+    msg.textContent = "";
+    for (var i = 0; i < expenses.length; i++) {
+      var ex = expenses[i];
+      var involved = ex.payerId === id || ex.shares.some(function (s) { return s.id === id; });
+      if (involved) {
+        msg.textContent = nameOf(id) + " appears in an expense. Delete that expense before removing the person.";
+        return;
+      }
+    }
+    people = people.filter(function (p) { return p.id !== id; });
+    delete selected[id];
+    renderAll();
+  }
+
+  /* ---------- Expenses ---------- */
+  // Equal split in whole cents. Leftover cents go to the first participants (in people order).
+  function splitEqually(cents, ids) {
+    var k = ids.length;
+    var base = Math.floor(cents / k);
+    var rem = cents - base * k;
+    return ids.map(function (id, i) {
+      var extra = i < rem ? 1 : 0;
+      return { id: id, cents: base + extra, extra: extra };
+    });
+  }
+
+  function addExpense() {
+    var msg = $("expenseMsg");
+    msg.textContent = "";
+    if (people.length < 2) { msg.textContent = "Add at least two people first."; return; }
+
+    var payerId = parseInt($("payer").value, 10);
+    if (!personById(payerId)) { msg.textContent = "Choose who paid."; return; }
+
+    var cents = parseCents($("amount").value);
+    if (cents === null) { msg.textContent = "Enter a valid amount with at most two decimal places, for example 45.90."; return; }
+    if (cents <= 0) { msg.textContent = "The amount must be greater than zero."; return; }
+    if (cents > MAX_CENTS) { msg.textContent = "The amount is too large (maximum 100,000,000.00)."; return; }
+
+    var ids = people.filter(function (p) { return selected[p.id]; }).map(function (p) { return p.id; });
+    if (!ids.length) { msg.textContent = "Select at least one participant."; return; }
+
+    var desc = $("desc").value.trim() || "Expense " + nextExpenseId;
+    expenses.push({
+      id: nextExpenseId++,
+      desc: desc,
+      payerId: payerId,
+      cents: cents,
+      shares: splitEqually(cents, ids)
+    });
+
+    $("desc").value = "";
+    $("amount").value = "";
+    renderAll();
+  }
+
+  function deleteExpense(id) {
+    expenses = expenses.filter(function (e) { return e.id !== id; });
+    renderAll();
+  }
+
+  /* ---------- Balances and settlement ---------- */
+  function computeBalances() {
+    var paid = {}, owed = {};
+    people.forEach(function (p) { paid[p.id] = 0; owed[p.id] = 0; });
+    expenses.forEach(function (ex) {
+      paid[ex.payerId] += ex.cents;
+      ex.shares.forEach(function (s) { owed[s.id] += s.cents; });
+    });
+    return people.map(function (p) {
+      return { id: p.id, paid: paid[p.id], owed: owed[p.id], net: paid[p.id] - owed[p.id] };
+    });
+  }
+
+  // Greedy settlement: the largest debtor pays the largest creditor. Not guaranteed minimal.
+  function suggestPayments(bal) {
+    var order = {};
+    people.forEach(function (p, i) { order[p.id] = i; });
+    var cred = [], debt = [];
+    bal.forEach(function (b) {
+      if (b.net > 0) cred.push({ id: b.id, amt: b.net });
+      else if (b.net < 0) debt.push({ id: b.id, amt: -b.net });
+    });
+    function sorter(a, b) { return b.amt - a.amt || order[a.id] - order[b.id]; }
+    var out = [];
+    while (cred.length && debt.length) {
+      cred.sort(sorter); debt.sort(sorter);
+      var c = cred[0], d = debt[0];
+      var t = Math.min(c.amt, d.amt);
+      out.push({ from: d.id, to: c.id, cents: t });
+      c.amt -= t; d.amt -= t;
+      if (c.amt === 0) cred.shift();
+      if (d.amt === 0) debt.shift();
+    }
+    return out;
+  }
+
+  /* ---------- Rendering ---------- */
+  function renderPeople() {
+    var box = $("people");
+    clear(box);
+    if (!people.length) {
+      box.appendChild(el("span", "muted", "No one added yet."));
+    }
+    people.forEach(function (p) {
+      var chip = el("span", "chip");
+      chip.appendChild(el("span", null, p.name));
+      var b = el("button", null, "×");
+      b.type = "button";
+      b.title = "Remove " + p.name;
+      b.setAttribute("aria-label", "Remove " + p.name);
+      b.addEventListener("click", function () { removePerson(p.id); });
+      chip.appendChild(b);
+      box.appendChild(chip);
+    });
+  }
+
+  function renderForm() {
+    var sel = $("payer");
+    var prev = sel.value;
+    clear(sel);
+    people.forEach(function (p) {
+      var o = document.createElement("option");
+      o.value = String(p.id);
+      o.textContent = p.name;
+      sel.appendChild(o);
+    });
+    if (prev && personById(parseInt(prev, 10))) sel.value = prev;
+
+    var box = $("participants");
+    clear(box);
+    if (!people.length) box.appendChild(el("span", "muted", "Add people to choose participants."));
+    people.forEach(function (p) {
+      var lab = el("label", "check");
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = !!selected[p.id];
+      cb.addEventListener("change", function () { selected[p.id] = cb.checked; });
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode(p.name));
+      box.appendChild(lab);
+    });
+  }
+
+  function renderExpenses() {
+    var box = $("expenses");
+    clear(box);
+    if (!expenses.length) {
+      box.appendChild(el("div", "muted", "No expenses recorded yet."));
+      return;
+    }
+    expenses.forEach(function (ex) {
+      var card = el("div", "expense");
+      var head = el("div", "expense-head");
+      var left = el("div");
+      left.appendChild(el("div", "expense-title", ex.desc));
+      left.appendChild(el("div", "line", "Paid by " + nameOf(ex.payerId) + " · split equally among " + plural(ex.shares.length, "person")));
+      head.appendChild(left);
+
+      var right = el("div");
+      right.style.textAlign = "right";
+      right.appendChild(el("div", "expense-amt", money(ex.cents)));
+      var del = el("button", "small", "Delete");
+      del.type = "button";
+      del.style.marginTop = "6px";
+      del.addEventListener("click", function () { deleteExpense(ex.id); });
+      right.appendChild(del);
+      head.appendChild(right);
+      card.appendChild(head);
+
+      card.appendChild(el("div", "line",
+        ex.shares.map(function (s) { return nameOf(s.id) + " " + money(s.cents); }).join(" · ")));
+
+      var extras = ex.shares.filter(function (s) { return s.extra > 0; });
+      var rd = el("div", "round");
+      if (extras.length) {
+        rd.textContent = "Rounding adjustment: " + money(ex.cents) + " cannot be divided evenly into " +
+          ex.shares.length + " whole-cent shares. The base share is " + money(ex.shares[ex.shares.length - 1].cents) +
+          ", and the " + plural(extras.length, "leftover cent") + " " + (extras.length === 1 ? "was" : "were") +
+          " added to " + extras.map(function (s) { return nameOf(s.id); }).join(", ") +
+          " (first in the order people were added).";
+      } else {
+        rd.textContent = "Divides evenly: no rounding adjustment needed.";
+      }
+      card.appendChild(rd);
+      box.appendChild(card);
+    });
+  }
+
+  function renderBalances(bal) {
+    var box = $("balances");
+    clear(box);
+    if (!people.length) {
+      box.appendChild(el("div", "muted", "Add people and expenses to see balances."));
+      return;
+    }
+    var wrap = el("div", "scroll");
+    var table = document.createElement("table");
+    var thead = document.createElement("thead");
+    var hr = document.createElement("tr");
+    ["Person", "Paid", "Share owed", "Balance", "Status"].forEach(function (h) { hr.appendChild(el("th", null, h)); });
+    thead.appendChild(hr);
+    table.appendChild(thead);
+    var tbody = document.createElement("tbody");
+    var sum = 0;
+    bal.forEach(function (b) {
+      sum += b.net;
+      var tr = document.createElement("tr");
+      tr.appendChild(el("td", null, nameOf(b.id)));
+      tr.appendChild(el("td", null, money(b.paid)));
+      tr.appendChild(el("td", null, money(b.owed)));
+      tr.appendChild(el("td", b.net > 0 ? "pos" : b.net < 0 ? "neg" : null, signedMoney(b.net)));
+      tr.appendChild(el("td", b.net > 0 ? "pos" : b.net < 0 ? "neg" : null,
+        b.net > 0 ? "is owed" : b.net < 0 ? "owes" : "settled"));
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    box.appendChild(wrap);
+
+    var roundCents = 0;
+    expenses.forEach(function (ex) { ex.shares.forEach(function (s) { roundCents += s.extra; }); });
+    box.appendChild(el("div", "check-line",
+      "Balances add up to " + money(sum) + " (they must total zero). " +
+      (roundCents ? "Rounding adjustments so far: " + plural(roundCents, "cent") + " in total, each shown on its expense above." : "No rounding adjustments so far.")));
+  }
+
+  function renderSettlement(bal) {
+    var box = $("settlement");
+    clear(box);
+    if (!expenses.length) {
+      box.appendChild(el("div", "muted", "Record an expense to see suggested payments."));
+      return;
+    }
+    var pays = suggestPayments(bal);
+    if (!pays.length) {
+      box.appendChild(el("div", "muted", "Everyone is settled. No payments are needed."));
+      return;
+    }
+    var ul = el("ul", "transfers");
+    pays.forEach(function (t) {
+      var li = document.createElement("li");
+      li.appendChild(el("span", null, nameOf(t.from) + " pays " + nameOf(t.to)));
+      li.appendChild(el("span", "amt", money(t.cents)));
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    box.appendChild(el("div", "check-line",
+      plural(pays.length, "payment") + " suggested by a simple greedy method. It settles all balances exactly, but it is not guaranteed to use the fewest possible transfers."));
+  }
+
+  function renderAll() {
+    renderPeople();
+    renderForm();
+    renderExpenses();
+    var bal = computeBalances();
+    renderBalances(bal);
+    renderSettlement(bal);
+  }
+
+  /* ---------- Example and reset ---------- */
+  function loadExample() {
+    people = []; expenses = []; selected = {};
+    nextPersonId = 1; nextExpenseId = 1;
+    ["Asha", "Ben", "Chitra"].forEach(function (n) {
+      var p = { id: nextPersonId++, name: n };
+      people.push(p);
+      selected[p.id] = true;
+    });
+    function add(desc, payer, str, ids) {
+      var c = parseCents(str);
+      expenses.push({ id: nextExpenseId++, desc: desc, payerId: payer, cents: c, shares: splitEqually(c, ids) });
+    }
+    add("Dinner", 1, "100.00", [1, 2, 3]);
+    add("Taxi", 2, "25.50", [1, 2, 3]);
+    add("Groceries", 3, "10.00", [2, 3]);
+    $("personMsg").textContent = "";
+    $("expenseMsg").textContent = "";
+    renderAll();
+  }
+
+  function resetAll() {
+    people = []; expenses = []; selected = {};
+    nextPersonId = 1; nextExpenseId = 1;
+    $("personMsg").textContent = "";
+    $("expenseMsg").textContent = "";
+    $("desc").value = "";
+    $("amount").value = "";
+    renderAll();
+  }
+
+  /* ---------- Events ---------- */
+  $("addPerson").addEventListener("click", addPerson);
+  $("personName").addEventListener("keydown", function (e) { if (e.key === "Enter") addPerson(); });
+  $("addExpense").addEventListener("click", addExpense);
+  $("amount").addEventListener("keydown", function (e) { if (e.key === "Enter") addExpense(); });
+  $("currency").addEventListener("change", renderAll);
+  $("example").addEventListener("click", loadExample);
+  $("reset").addEventListener("click", resetAll);
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

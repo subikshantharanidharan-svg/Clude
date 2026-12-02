@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time-Zone Converter</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #1d2433;
+    --muted: #6b7488;
+    --accent: #3b5bdb;
+    --tile: #eef1fb;
+    --border: #d9deec;
+    --warn-bg: #fff4e0;
+    --warn-border: #f0a53a;
+    --warn-text: #7a4a00;
+    --err: #e03131;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151d;
+      --card: #1b2030;
+      --text: #e8ebf5;
+      --muted: #98a1b8;
+      --accent: #7c93ff;
+      --tile: #252b40;
+      --border: #333a54;
+      --warn-bg: #3a2c12;
+      --warn-border: #c98a2b;
+      --warn-text: #ffd89a;
+      --err: #ff8787;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .card {
+    width: 100%;
+    max-width: 720px;
+    height: fit-content;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.08);
+  }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; }
+  .sub { color: var(--muted); font-size: .9rem; margin-bottom: 22px; }
+  label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: 5px; }
+  input {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--text);
+    min-width: 0;
+  }
+  input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .zones { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: end; margin-bottom: 8px; }
+  button {
+    padding: 10px 16px;
+    font-size: .95rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--tile);
+    color: var(--text);
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tools { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0 4px; }
+  .hint { font-size: .78rem; color: var(--muted); margin-top: 4px; }
+  .error { color: var(--err); font-size: .9rem; min-height: 1.2em; margin-top: 10px; }
+  .resolve {
+    margin-top: 16px;
+    padding: 16px;
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-border);
+    border-radius: 12px;
+    color: var(--warn-text);
+  }
+  .resolve h2 { margin: 0 0 6px; font-size: 1.05rem; }
+  .resolve p { margin: 0 0 12px; font-size: .92rem; line-height: 1.45; }
+  .resolve .opts { display: flex; flex-direction: column; gap: 8px; }
+  .resolve button { text-align: left; background: var(--card); color: var(--text); }
+  .results { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+  .res { background: var(--tile); border-radius: 12px; padding: 16px; }
+  .res .role { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .res .zone { font-weight: 600; margin: 4px 0 10px; word-break: break-word; }
+  .res .time { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .res .date { margin-top: 2px; font-size: .95rem; }
+  .res .meta { margin-top: 10px; font-size: .85rem; color: var(--muted); line-height: 1.5; }
+  .res .meta b { color: var(--text); font-weight: 600; }
+  .summary { margin-top: 14px; font-size: .92rem; color: var(--muted); text-align: center; line-height: 1.5; }
+  @media (max-width: 560px) {
+    .card { padding: 20px; }
+    .zones { grid-template-columns: 1fr; }
+    .results { grid-template-columns: 1fr; }
+    .res .time { font-size: 1.7rem; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Time-Zone Converter</h1>
+  <div class="sub">Convert a date and time between IANA time zones, with daylight-saving time handled for you.</div>
+
+  <div class="grid2">
+    <div>
+      <label for="date">Date</label>
+      <input type="date" id="date">
+    </div>
+    <div>
+      <label for="time">Time</label>
+      <input type="time" id="time" step="1">
+    </div>
+  </div>
+
+  <div class="zones">
+    <div>
+      <label for="srcZone">Source time zone</label>
+      <input type="text" id="srcZone" list="zoneList" autocomplete="off" spellcheck="false" placeholder="e.g. America/New_York">
+    </div>
+    <button type="button" id="swap" title="Swap source and destination" aria-label="Swap source and destination">⇄</button>
+    <div>
+      <label for="dstZone">Destination time zone</label>
+      <input type="text" id="dstZone" list="zoneList" autocomplete="off" spellcheck="false" placeholder="e.g. Asia/Tokyo">
+    </div>
+  </div>
+  <div class="hint">Start typing an IANA name such as Europe/London, or click a field and clear it to browse the full list.</div>
+  <datalist id="zoneList"></datalist>
+
+  <div class="tools">
+    <button type="button" id="now">Use current time in source zone</button>
+    <button type="button" id="convert" class="primary">Convert</button>
+  </div>
+
+  <div class="error" id="error" role="alert"></div>
+  <div id="resolve"></div>
+  <div id="output"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var dateEl = $("date"), timeEl = $("time");
+  var srcEl = $("srcZone"), dstEl = $("dstZone");
+  var errorEl = $("error"), resolveEl = $("resolve"), outputEl = $("output");
+
+  /* ---------- Time-zone list ---------- */
+  var zones = [];
+  try {
+    if (typeof Intl.supportedValuesOf === "function") zones = Intl.supportedValuesOf("timeZone").slice();
+  } catch (e) {}
+  if (!zones.length) {
+    zones = ["Africa/Cairo","Africa/Johannesburg","Africa/Lagos","America/Anchorage","America/Argentina/Buenos_Aires",
+      "America/Chicago","America/Denver","America/Los_Angeles","America/Mexico_City","America/New_York","America/Sao_Paulo",
+      "America/Toronto","Asia/Dhaka","Asia/Dubai","Asia/Hong_Kong","Asia/Karachi","Asia/Kathmandu","Asia/Kolkata",
+      "Asia/Seoul","Asia/Shanghai","Asia/Singapore","Asia/Tokyo","Australia/Adelaide","Australia/Sydney","Europe/Berlin",
+      "Europe/London","Europe/Moscow","Europe/Paris","Pacific/Auckland","Pacific/Honolulu"];
+  }
+  if (zones.indexOf("UTC") === -1) zones.push("UTC");
+  var dl = $("zoneList");
+  zones.forEach(function (z) {
+    var o = document.createElement("option");
+    o.value = z;
+    dl.appendChild(o);
+  });
+
+  function isValidZone(z) {
+    if (!z) return false;
+    try { new Intl.DateTimeFormat("en-US", { timeZone: z }); return true; }
+    catch (e) { return false; }
+  }
+
+  /* ---------- Core time-zone math (native Intl, DST-aware) ---------- */
+  var fmtCache = {};
+  function getFmt(zone) {
+    if (!fmtCache[zone]) {
+      fmtCache[zone] = new Intl.DateTimeFormat("en-US", {
+        timeZone: zone, hourCycle: "h23",
+        year: "numeric", month: "numeric", day: "numeric",
+        hour: "numeric", minute: "numeric", second: "numeric"
+      });
+    }
+    return fmtCache[zone];
+  }
+
+  function wallParts(t, zone) {
+    var out = {};
+    getFmt(zone).formatToParts(new Date(t)).forEach(function (p) {
+      if (p.type !== "literal") out[p.type] = parseInt(p.value, 10);
+    });
+    if (out.hour === 24) out.hour = 0;
+    return out;
+  }
+
+  // Offset of the zone from UTC at instant t, in seconds (east positive).
+  function offsetSec(t, zone) {
+    var ms = Math.floor(t / 1000) * 1000;
+    var p = wallParts(ms, zone);
+    return (Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - ms) / 1000;
+  }
+
+  function fmtOffset(sec) {
+    var sign = sec < 0 ? "-" : "+";
+    var a = Math.abs(sec);
+    var h = Math.floor(a / 3600), m = Math.floor((a % 3600) / 60), s = a % 60;
+    var str = "UTC" + sign + String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+    if (s) str += ":" + String(s).padStart(2, "0");
+    return str;
+  }
+
+  function isDST(t, zone) {
+    var y = wallParts(t, zone).year;
+    var jan = offsetSec(Date.UTC(y, 0, 1), zone);
+    var jul = offsetSec(Date.UTC(y, 6, 1), zone);
+    if (jan === jul) return false;
+    return offsetSec(t, zone) === Math.max(jan, jul);
+  }
+
+  // Find every instant whose wall-clock reading in `zone` equals the given wall time.
+  // 0 results = nonexistent (spring-forward gap), 2 = ambiguous (fall-back overlap).
+  function resolveLocal(w, zone) {
+    var guess = Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute, w.second);
+    var DAY = 86400000;
+    var offBefore = offsetSec(guess - DAY, zone);
+    var offAfter = offsetSec(guess + DAY, zone);
+    var seen = {}, candidates = [];
+    [offBefore, offAfter, offsetSec(guess, zone)].forEach(function (o) {
+      var t = guess - o * 1000;
+      if (!seen[t] && offsetSec(t, zone) === o) {
+        seen[t] = true;
+        candidates.push(t);
+      }
+    });
+    candidates.sort(function (a, b) { return a - b; });
+    return { guess: guess, candidates: candidates, offBefore: offBefore, offAfter: offAfter };
+  }
+
+  var WEEKDAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  function pad(n) { return String(n).padStart(2, "0"); }
+
+  function describe(t, zone) {
+    var p = wallParts(t, zone);
+    var off = offsetSec(t, zone);
+    var wd = WEEKDAYS[new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay()];
+    var abbr = "";
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "short" })
+        .formatToParts(new Date(t)).forEach(function (x) { if (x.type === "timeZoneName") abbr = x.value; });
+    } catch (e) {}
+    return {
+      time: pad(p.hour) + ":" + pad(p.minute) + ":" + pad(p.second),
+      iso: p.year + "-" + pad(p.month) + "-" + pad(p.day),
+      long: wd + ", " + p.day + " " + MONTHS[p.month - 1] + " " + p.year,
+      offsetSec: off,
+      offset: fmtOffset(off),
+      abbr: abbr,
+      dst: isDST(t, zone)
+    };
+  }
+
+  /* ---------- UI helpers ---------- */
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+  function showError(msg) {
+    errorEl.textContent = msg || "";
+  }
+
+  function renderResult(t, srcZone, dstZone) {
+    clear(resolveEl);
+    clear(outputEl);
+    var s = describe(t, srcZone), d = describe(t, dstZone);
+
+    var wrap = el("div", "results");
+    [["Source", srcZone, s], ["Destination", dstZone, d]].forEach(function (r) {
+      var box = el("div", "res");
+      box.appendChild(el("div", "role", r[0]));
+      box.appendChild(el("div", "zone", r[1]));
+      box.appendChild(el("div", "time", r[2].time));
+      box.appendChild(el("div", "date", r[2].long));
+      var meta = el("div", "meta");
+      var l1 = el("div"); l1.appendChild(document.createTextNode("Date: ")); l1.appendChild(el("b", null, r[2].iso));
+      var l2 = el("div"); l2.appendChild(document.createTextNode("Offset: ")); l2.appendChild(el("b", null, r[2].offset));
+      var l3 = el("div"); l3.appendChild(document.createTextNode("Zone: "));
+      l3.appendChild(el("b", null, (r[2].abbr || "—") + (r[2].dst ? " · daylight saving in effect" : " · standard time")));
+      meta.appendChild(l1); meta.appendChild(l2); meta.appendChild(l3);
+      box.appendChild(meta);
+      wrap.appendChild(box);
+    });
+    outputEl.appendChild(wrap);
+
+    var diff = d.offsetSec - s.offsetSec;
+    var sum = el("div", "summary");
+    var utcP = new Date(Math.floor(t / 1000) * 1000).toISOString().replace("T", " ").replace(".000Z", " UTC");
+    var diffText;
+    if (diff === 0) diffText = "Both zones share the same UTC offset at this moment.";
+    else {
+      var a = Math.abs(diff), h = Math.floor(a / 3600), m = Math.floor((a % 3600) / 60);
+      var amt = h + "h" + (m ? " " + m + "m" : "");
+      diffText = "The destination is " + amt + (diff > 0 ? " ahead of" : " behind") + " the source.";
+    }
+    sum.textContent = "Exact moment: " + utcP + ". " + diffText;
+    outputEl.appendChild(sum);
+  }
+
+  function renderChoices(kind, wall, srcZone, dstZone, info) {
+    clear(outputEl);
+    clear(resolveEl);
+    var box = el("div", "resolve");
+    var opts = el("div", "opts");
+    var pickList = [];
+
+    var timeText = pad(wall.hour) + ":" + pad(wall.minute) + ":" + pad(wall.second);
+    var dateText = wall.year + "-" + pad(wall.month) + "-" + pad(wall.day);
+
+    if (kind === "gap") {
+      box.appendChild(el("h2", null, "This local time does not exist"));
+      box.appendChild(el("p", null,
+        timeText + " on " + dateText + " never occurs in " + srcZone +
+        " because clocks jump forward (daylight-saving start) at that moment. Choose how to interpret it:"));
+      // Using the pre-transition offset lands after the gap; using post-transition offset lands before it.
+      var after = info.guess - info.offBefore * 1000;
+      var before = info.guess - info.offAfter * 1000;
+      pickList = [
+        { t: after, label: "Use the time just after the gap: " },
+        { t: before, label: "Use the time just before the gap: " }
+      ];
+    } else {
+      box.appendChild(el("h2", null, "This local time is ambiguous"));
+      box.appendChild(el("p", null,
+        timeText + " on " + dateText + " happens twice in " + srcZone +
+        " because clocks are set back (daylight-saving end). Which occurrence do you mean?"));
+      pickList = [
+        { t: info.candidates[0], label: "First occurrence: " },
+        { t: info.candidates[1], label: "Second occurrence: " }
+      ];
+    }
+
+    pickList.forEach(function (o) {
+      var d = describe(o.t, srcZone);
+      var b = el("button", null,
+        o.label + d.time + " " + (d.abbr ? d.abbr + " " : "") + "(" + d.offset + ")");
+      b.type = "button";
+      b.addEventListener("click", function () {
+        var inst = o.t;
+        // Show the resolved moment and results.
+        renderResult(inst, srcZone, dstZone);
+      });
+      opts.appendChild(b);
+    });
+
+    box.appendChild(opts);
+    resolveEl.appendChild(box);
+  }
+
+  /* ---------- Conversion ---------- */
+  function convert() {
+    showError("");
+    clear(resolveEl);
+    clear(outputEl);
+
+    var srcZone = srcEl.value.trim(), dstZone = dstEl.value.trim();
+    if (!dateEl.value) return showError("Please choose a date.");
+    if (!timeEl.value) return showError("Please choose a time.");
+    if (!isValidZone(srcZone)) return showError("The source time zone is not a valid IANA name (for example, America/New_York).");
+    if (!isValidZone(dstZone)) return showError("The destination time zone is not a valid IANA name (for example, Asia/Tokyo).");
+
+    var dp = dateEl.value.split("-").map(Number);
+    var tp = timeEl.value.split(":").map(Number);
+    var wall = { year: dp[0], month: dp[1], day: dp[2], hour: tp[0], minute: tp[1], second: tp[2] || 0 };
+    if (wall.year < 1000) return showError("Please enter a four-digit year.");
+
+    var info = resolveLocal(wall, srcZone);
+    if (info.candidates.length === 0) renderChoices("gap", wall, srcZone, dstZone, info);
+    else if (info.candidates.length > 1) renderChoices("overlap", wall, srcZone, dstZone, info);
+    else renderResult(info.candidates[0], srcZone, dstZone);
+  }
+
+  function useNow() {
+    var src = srcEl.value.trim();
+    if (!isValidZone(src)) return showError("Enter a valid source time zone first.");
+    var p = wallParts(Date.now(), src);
+    dateEl.value = p.year + "-" + pad(p.month) + "-" + pad(p.day);
+    timeEl.value = pad(p.hour) + ":" + pad(p.minute) + ":" + pad(p.second);
+    convert();
+  }
+
+  /* ---------- Init ---------- */
+  var localZone = "UTC";
+  try { localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (e) {}
+  srcEl.value = localZone;
+  dstEl.value = localZone === "America/New_York" ? "Asia/Tokyo" : "America/New_York";
+
+  var initial = wallParts(Date.now(), localZone);
+  dateEl.value = initial.year + "-" + pad(initial.month) + "-" + pad(initial.day);
+  timeEl.value = pad(initial.hour) + ":" + pad(initial.minute) + ":00";
+
+  [srcEl, dstEl].forEach(function (inp) {
+    inp.addEventListener("focus", function () { inp.select(); });
+    inp.addEventListener("change", convert);
+  });
+  dateEl.addEventListener("change", convert);
+  timeEl.addEventListener("change", convert);
+  $("convert").addEventListener("click", convert);
+  $("now").addEventListener("click", useNow);
+  $("swap").addEventListener("click", function () {
+    var tmp = srcEl.value;
+    srcEl.value = dstEl.value;
+    dstEl.value = tmp;
+    convert();
+  });
+
+  convert();
+})();
+</script>
+</body>
+</html>

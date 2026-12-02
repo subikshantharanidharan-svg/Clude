@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discount Calculator</title>
+<style>
+  :root {
+    --bg: #eef1f4;
+    --card: #ffffff;
+    --ink: #1c2530;
+    --muted: #5d6b7a;
+    --line: #cfd7df;
+    --accent: #1f5fbf;
+    --accent-ink: #ffffff;
+    --error-bg: #fdecec;
+    --error-ink: #9b1c1c;
+    --screen: #14202e;
+    --screen-ink: #e8f0f8;
+    --screen-dim: #8ea3b8;
+    --save: #6fd08c;
+    --steps-bg: #f5f8fb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10161d;
+      --card: #1a232d;
+      --ink: #e6edf4;
+      --muted: #9aabbb;
+      --line: #2e3b49;
+      --accent: #5b9bff;
+      --accent-ink: #0b1420;
+      --error-bg: #3a1a1a;
+      --error-ink: #ffb4b4;
+      --screen: #0b1118;
+      --steps-bg: #121b24;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .calc {
+    width: 100%;
+    max-width: 420px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 20px;
+  }
+  h1 { font-size: 1.15rem; margin: 0 0 14px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 0.9rem; color: var(--muted); margin-bottom: 6px; }
+  .hint { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+  input[type="text"] {
+    width: 100%;
+    font: inherit;
+    font-size: 1.15rem;
+    padding: 10px 12px;
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="text"][aria-invalid="true"] { border-color: var(--error-ink); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .actions { display: flex; gap: 8px; }
+  button {
+    font: inherit;
+    font-size: 1rem;
+    padding: 11px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink);
+  }
+  button.primary {
+    flex: 1;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+  .message {
+    margin-top: 14px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    background: var(--error-bg);
+    color: var(--error-ink);
+  }
+  .screen {
+    background: var(--screen);
+    color: var(--screen-ink);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-top: 18px;
+  }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .row + .row { margin-top: 8px; }
+  .row .name { font-size: 0.95rem; color: var(--screen-dim); }
+  .row .value { font-variant-numeric: tabular-nums; font-size: 1.15rem; overflow-wrap: anywhere; text-align: right; }
+  .row.saving .value { color: var(--save); font-weight: 600; }
+  .row.final { margin-top: 12px; padding-top: 12px; border-top: 1px solid #2e3b49; }
+  .row.final .name { color: var(--screen-ink); font-size: 1rem; }
+  .row.final .value { font-size: 2rem; font-weight: 600; line-height: 1.2; }
+  .steps-title { margin: 14px 0 0; font-size: 0.9rem; color: var(--muted); }
+  .steps {
+    margin-top: 6px;
+    padding: 12px 14px 12px 32px;
+    background: var(--steps-bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+  .steps li { margin-bottom: 4px; overflow-wrap: anywhere; }
+  .steps li:last-child { margin-bottom: 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <main class="calc">
+    <h1>Discount calculator</h1>
+
+    <div class="field">
+      <label for="price">Original price</label>
+      <input type="text" id="price" inputmode="decimal" autocomplete="off" placeholder="e.g. 1499.99">
+    </div>
+    <div class="field">
+      <label for="pct">Discount percentage</label>
+      <input type="text" id="pct" inputmode="decimal" autocomplete="off" placeholder="e.g. 20">
+      <div class="hint">Enter a value from 0 to 100.</div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="primary" id="calc">Calculate</button>
+      <button type="button" id="clear">Clear</button>
+    </div>
+
+    <div class="message" id="error" role="alert" hidden></div>
+
+    <div class="screen" aria-live="polite">
+      <div class="row"><span class="name">Original price</span><span class="value" id="v-orig">&ndash;</span></div>
+      <div class="row saving"><span class="name" id="n-disc">Discount amount</span><span class="value" id="v-disc">&ndash;</span></div>
+      <div class="row final"><span class="name">Final price</span><span class="value" id="v-final">&ndash;</span></div>
+    </div>
+
+    <p class="steps-title" id="steps-title" hidden>Calculation steps</p>
+    <ol class="steps" id="steps" hidden></ol>
+  </main>
+
+<script>
+  // ---------- Pure logic (no eval) ----------
+  // Money is calculated in whole cents (integers) to avoid decimal errors.
+  var NUMBER_PATTERN = /^[+-]?(\d+\.?\d*|\.\d+)$/;
+  var MAX_PRICE = 1e12;
+
+  function parseNumber(text) {
+    var t = String(text).trim();
+    if (!NUMBER_PATTERN.test(t)) return { ok: false };
+    return { ok: true, value: parseFloat(t) };
+  }
+
+  function toCents(amount) {
+    // Clean float noise first, then round half up to the nearest cent
+    return Math.round(Number((amount * 100).toPrecision(12)));
+  }
+
+  function cleanNumber(n) {
+    var c = Number(n.toPrecision(12));
+    return Object.is(c, -0) ? 0 : c;
+  }
+
+  // Returns { error, field } or { priceCents, discountCents, finalCents, pct }
+  function compute(priceText, pctText) {
+    var p = parseNumber(priceText);
+    var d = parseNumber(pctText);
+
+    if (String(priceText).trim() === "") return { error: "Enter the original price.", field: "price" };
+    if (!p.ok) return { error: "The price is not a valid number. Use digits only, like 1499.99.", field: "price" };
+    if (p.value < 0) return { error: "The price cannot be negative. Enter 0 or a positive price.", field: "price" };
+    if (p.value > MAX_PRICE) return { error: "The price is too large. Enter a price below 1,000,000,000,000.", field: "price" };
+
+    if (String(pctText).trim() === "") return { error: "Enter the discount percentage.", field: "pct" };
+    if (!d.ok) return { error: "The discount is not a valid number. Use digits only, like 20 or 12.5.", field: "pct" };
+    if (d.value < 0 || d.value > 100) return { error: "The discount must be between 0% and 100%.", field: "pct" };
+
+    var priceCents = toCents(p.value);
+    var discountCents = Math.round(Number((priceCents * d.value / 100).toPrecision(12)));
+    var finalCents = priceCents - discountCents;   // the three shown amounts always add up
+
+    return { priceCents: priceCents, discountCents: discountCents, finalCents: finalCents, pct: cleanNumber(d.value) };
+  }
+
+  // ---------- Page wiring ----------
+  var $ = function (id) { return document.getElementById(id); };
+  var elPrice = $("price"), elPct = $("pct");
+
+  // Always exactly two decimals; grouping follows the browser's own locale.
+  function money(cents) {
+    return (cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function resetOutput() {
+    $("error").hidden = true; $("error").textContent = "";
+    $("steps").hidden = true; $("steps").innerHTML = "";
+    $("steps-title").hidden = true;
+    elPrice.removeAttribute("aria-invalid");
+    elPct.removeAttribute("aria-invalid");
+  }
+
+  function blankValues() {
+    ["v-orig", "v-disc", "v-final"].forEach(function (id) { $(id).innerHTML = "&ndash;"; });
+    $("n-disc").textContent = "Discount amount";
+  }
+
+  function calculate() {
+    resetOutput();
+    var out = compute(elPrice.value, elPct.value);
+    if (out.error) {
+      $("error").textContent = out.error;
+      $("error").hidden = false;
+      (out.field === "price" ? elPrice : elPct).setAttribute("aria-invalid", "true");
+      blankValues();
+      return;
+    }
+    $("v-orig").textContent = money(out.priceCents);
+    $("n-disc").textContent = "Discount (" + out.pct + "%)";
+    $("v-disc").textContent = "\u2212" + money(out.discountCents);
+    $("v-final").textContent = money(out.finalCents);
+
+    var steps = [
+      "Discount amount = price \u00D7 discount \u00F7 100 = " + money(out.priceCents) + " \u00D7 " + out.pct + " \u00F7 100 = " + money(out.discountCents),
+      "Final price = price \u2212 discount = " + money(out.priceCents) + " \u2212 " + money(out.discountCents) + " = " + money(out.finalCents),
+      "Amounts are rounded to 2 decimal places."
+    ];
+    if (out.pct === 0) steps.push("A 0% discount takes nothing off the price.");
+    if (out.pct === 100) steps.push("A 100% discount makes the item free.");
+
+    var ol = $("steps");
+    ol.innerHTML = "";
+    steps.forEach(function (s) {
+      var li = document.createElement("li");
+      li.textContent = s;
+      ol.appendChild(li);
+    });
+    ol.hidden = false;
+    $("steps-title").hidden = false;
+  }
+
+  function clearAll() {
+    elPrice.value = ""; elPct.value = "";
+    resetOutput(); blankValues();
+    elPrice.focus();
+  }
+
+  $("calc").addEventListener("click", calculate);
+  $("clear").addEventListener("click", clearAll);
+  [elPrice, elPct].forEach(function (el) {
+    el.addEventListener("keydown", function (e) { if (e.key === "Enter") calculate(); });
+  });
+</script>
+</body>
+</html>
