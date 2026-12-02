@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Counter</title>
+<style>
+:root{
+  --bg:#F4F3F8; --panel:#FFFFFF; --ink:#1E1B33; --muted:#6C6884; --line:#D9D6E6;
+  --accent:#5B3FD0; --accent-ink:#FFFFFF; --hl:#EAE5FF;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#14121F; --panel:#1D1A2E; --ink:#ECEAF7; --muted:#9A96B5; --line:#332F4C;
+    --accent:#A394FF; --accent-ink:#17122E; --hl:#2B2552; color-scheme:dark;}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.55;
+  padding:max(20px,env(safe-area-inset-top)) 20px max(32px,env(safe-area-inset-bottom))}
+main{max-width:980px;margin:0 auto}
+h1{font-size:1.5rem;margin:0 0 4px;letter-spacing:-.01em}
+.sub{margin:0 0 20px;color:var(--muted)}
+.layout{display:grid;grid-template-columns:1fr 280px;gap:20px;align-items:start}
+label.lbl{display:block;font-weight:600;margin-bottom:6px}
+textarea{width:100%;min-height:360px;resize:vertical;font:1.05rem/1.7 var(--sans);padding:16px 18px;border-radius:12px;
+  border:2px solid var(--line);background:var(--panel);color:var(--ink)}
+textarea:focus{outline:none;border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.actions{display:flex;gap:10px;margin-top:10px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:7px 14px}
+button:hover{border-color:var(--accent)}
+.ledger{margin:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.ledger div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.ledger div:last-child{border-bottom:0}
+.ledger dt{color:var(--muted);font-size:.95rem}
+.ledger dd{margin:0;font:600 1.9rem/1 var(--mono);font-variant-numeric:tabular-nums}
+.ledger .approx dd::after{content:"\00a0\2248";font-size:.9rem;color:var(--accent);margin-left:2px}
+.ledger .approx{background:var(--hl)}
+.legend{margin:10px 2px 0;font-size:.85rem;color:var(--muted)}
+.rules{margin-top:30px;border-top:1px solid var(--line);padding-top:18px}
+.rules h2{font-size:1.05rem;margin:0 0 8px}
+.rules p{max-width:70ch;margin:0 0 10px}
+.rules ul{margin:0;padding-left:20px;max-width:70ch}
+.rules li{margin:8px 0}
+code{font-family:var(--mono);font-size:.9em;background:var(--line);padding:1px 5px;border-radius:4px}
+@media (max-width:760px){
+  .layout{grid-template-columns:1fr}
+  textarea{min-height:240px}
+  .ledger{display:grid;grid-template-columns:1fr 1fr}
+  .ledger div{border-right:1px solid var(--line)}
+  .ledger div:nth-child(2n){border-right:0}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Word Counter</h1>
+  <p class="sub">Paste or type text. Counts update as you go and nothing leaves your browser.</p>
+
+  <div class="layout">
+    <div>
+      <label class="lbl" for="text">Your text</label>
+      <textarea id="text" spellcheck="false" placeholder="Paste or type your text here..."></textarea>
+      <div class="actions">
+        <button type="button" id="clear">Clear text</button>
+      </div>
+    </div>
+
+    <div>
+      <dl class="ledger" aria-label="Counts">
+        <div><dt>Characters (with spaces)</dt><dd id="cAll">0</dd></div>
+        <div><dt>Characters (no whitespace)</dt><dd id="cNo">0</dd></div>
+        <div class="approx"><dt>Words</dt><dd id="cWords">0</dd></div>
+        <div class="approx"><dt>Sentences</dt><dd id="cSent">0</dd></div>
+        <div><dt>Paragraphs</dt><dd id="cPara">0</dd></div>
+      </dl>
+      <p class="legend">&asymp; marks counts that are approximate.</p>
+    </div>
+  </div>
+
+  <section class="rules" aria-labelledby="rulesH">
+    <h2 id="rulesH">How the counts are calculated</h2>
+    <p><b>Word and sentence counts are approximate.</b> Language is messier than any simple rule, so treat these two numbers as a close estimate, not an exact figure.</p>
+    <ul>
+      <li><b>Characters (with spaces):</b> every character in the box, including spaces, tabs and line breaks. Emoji and other symbols count as one character each.</li>
+      <li><b>Characters (no whitespace):</b> the same count with all spaces, tabs and line breaks removed.</li>
+      <li><b>Words (approximate):</b> runs of letters or digits, where an apostrophe or hyphen between them stays inside one word (<code>don't</code>, <code>well-known</code>, <code>3.5</code> counts as two: <code>3</code> and <code>5</code>). Standalone punctuation is ignored. Languages written without spaces, such as Chinese or Japanese, are not split into words and will be undercounted.</li>
+      <li><b>Sentences (approximate):</b> text is split wherever <code>.</code> <code>!</code> <code>?</code> or <code>&hellip;</code> (plus any closing quote or bracket) is followed by a space, a line break or the end of the text. Each piece that contains a letter or digit counts as one sentence. Abbreviations such as <code>Dr. Smith</code> or <code>e.g. this</code> are counted as sentence ends, and headings or list items with no end punctuation are merged into the sentence that follows.</li>
+      <li><b>Paragraphs:</b> blocks of text separated by one or more blank lines. A single line break does not start a new paragraph, and empty blocks are not counted.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var ta=$("text");
+  var out={all:$("cAll"), no:$("cNo"), words:$("cWords"), sent:$("cSent"), para:$("cPara")};
+  var fmt=function(n){ return n.toLocaleString(); };
+
+  var WORD=/[\p{L}\p{N}\p{M}]+(?:['\u2019\-][\p{L}\p{N}\p{M}]+)*/gu;
+  var HAS_ALNUM=/[\p{L}\p{N}]/u;
+  var SENT_END=/[.!?\u2026]+["'\u201D\u2019)\]]*(?=\s|$)/;
+
+  function analyze(raw){
+    var t=raw.replace(/\r\n?/g,"\n");
+    var all=Array.from(t).length;
+    var noWs=Array.from(t.replace(/\s/g,"")).length;
+    var words=(t.match(WORD)||[]).length;
+    var sentences=t.split(new RegExp(SENT_END.source,"u")).filter(function(s){ return HAS_ALNUM.test(s); }).length;
+    var paragraphs=t.split(/\n\s*\n/).filter(function(p){ return p.trim().length>0; }).length;
+    return {all:all, no:noWs, words:words, sent:sentences, para:paragraphs};
+  }
+
+  function update(){
+    var r=analyze(ta.value);
+    for(var k in out){ out[k].textContent=fmt(r[k]); }
+  }
+
+  ta.addEventListener("input", update);
+  $("clear").addEventListener("click", function(){ ta.value=""; update(); ta.focus(); });
+  update();
+})();
+</script>
+</body>
+</html>

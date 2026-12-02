@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duplicate Line Remover</title>
+<style>
+:root{
+  --bg:#F2F2F0; --panel:#FFFFFF; --ink:#232021; --muted:#6B6668; --line:#D8D5D6;
+  --accent:#C0264B; --accent-ink:#FFFFFF; --ok:#17794A; --ok-bg:#D9F2E4;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#171516; --panel:#211E20; --ink:#EDE9EA; --muted:#A39DA0; --line:#38333A;
+    --accent:#FF7A9C; --accent-ink:#2A0C16; --ok:#6EE0A6; --ok-bg:#12382A; color-scheme:dark;}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.55;
+  padding:max(20px,env(safe-area-inset-top)) 20px max(32px,env(safe-area-inset-bottom))}
+main{max-width:980px;margin:0 auto}
+h1{font-size:1.5rem;margin:0 0 4px;letter-spacing:-.01em}
+.sub{margin:0 0 18px;color:var(--muted)}
+fieldset{border:1px solid var(--line);border-radius:12px;background:var(--panel);margin:0 0 16px;padding:10px 18px 12px}
+legend{font-weight:600;padding:0 6px}
+.opts{display:flex;flex-wrap:wrap;gap:6px 28px}
+.opts label{display:flex;align-items:center;gap:8px;cursor:pointer;padding:4px 0}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);margin:0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel);margin-bottom:20px}
+.stat{padding:12px 16px;border-right:1px solid var(--line)}
+.stat:last-child{border-right:0}
+.stat b{display:block;font:600 1.9rem/1.1 var(--mono);font-variant-numeric:tabular-nums}
+.stat span{font-size:.85rem;color:var(--muted)}
+.stat.key b{color:var(--accent)}
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;margin-bottom:6px}
+.head label,.head h2{font-size:1rem;font-weight:600;margin:0}
+textarea{width:100%;min-height:320px;resize:vertical;font:.95rem/1.6 var(--mono);padding:14px 16px;border-radius:12px;
+  border:2px solid var(--line);background:var(--panel);color:var(--ink);white-space:pre;overflow:auto}
+textarea:focus{outline:none;border-color:var(--accent)}
+#out{background:transparent;border-style:dashed}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:6px 14px}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.copy{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600;min-width:104px}
+button.copy.done{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#msg{min-height:1.5em;margin:8px 0 0;font-size:.92rem;color:var(--muted)}
+.rules{margin-top:26px;border-top:1px solid var(--line);padding-top:18px}
+.rules h2{font-size:1.05rem;margin:0 0 8px}
+.rules ul{margin:0;padding-left:20px;max-width:72ch}
+.rules li{margin:7px 0}
+code{font-family:var(--mono);font-size:.9em;background:var(--line);padding:1px 5px;border-radius:4px;white-space:pre}
+@media (max-width:720px){
+  .panes{grid-template-columns:1fr}
+  textarea{min-height:200px}
+  .stats{grid-template-columns:1fr 1fr}
+  .stat:nth-child(2){border-right:0}
+  .stat:nth-child(-n+2){border-bottom:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Duplicate Line Remover</h1>
+  <p class="sub">Paste a list or any text, one item per line. Repeated lines are removed, keeping the first occurrence in its original position.</p>
+
+  <fieldset>
+    <legend>Options</legend>
+    <div class="opts">
+      <label><input type="checkbox" id="oCase" checked> Case-sensitive comparison</label>
+      <label><input type="checkbox" id="oTrim"> Trim surrounding whitespace</label>
+      <label><input type="checkbox" id="oEmpty"> Remove empty lines</label>
+    </div>
+  </fieldset>
+
+  <div class="stats" role="group" aria-label="Line counts">
+    <div class="stat"><b id="nOrig">0</b><span>Original lines</span></div>
+    <div class="stat"><b id="nKeep">0</b><span>Lines remaining</span></div>
+    <div class="stat key"><b id="nDup">0</b><span>Duplicates removed</span></div>
+    <div class="stat"><b id="nEmpty">0</b><span>Empty lines removed</span></div>
+  </div>
+
+  <div class="panes">
+    <div>
+      <div class="head">
+        <label for="in">Original text</label>
+        <button type="button" id="clear">Clear</button>
+      </div>
+      <textarea id="in" spellcheck="false" wrap="off" placeholder="Paste your lines here..."></textarea>
+    </div>
+    <div>
+      <div class="head">
+        <h2 id="outH">Result</h2>
+        <button type="button" class="copy" id="copy" disabled>Copy</button>
+      </div>
+      <textarea id="out" readonly wrap="off" aria-labelledby="outH" placeholder="Lines without duplicates will appear here."></textarea>
+      <p id="msg" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <section class="rules" aria-labelledby="rulesH">
+    <h2 id="rulesH">How lines are compared</h2>
+    <ul>
+      <li><b>First occurrence wins.</b> The first time a line appears it is kept, exactly where it was. Every later match is removed, and the remaining lines keep their original order.</li>
+      <li><b>Case-sensitive</b> (on by default): <code>Apple</code> and <code>apple</code> are different lines. Turn it off and they match; the version that appeared first is the one kept.</li>
+      <li><b>Trim surrounding whitespace:</b> spaces and tabs at the start and end of each line are removed before comparing, and the trimmed version is what appears in the result. With it off, <code>apple</code> and <code>apple </code> are different lines. Spaces inside a line always count.</li>
+      <li><b>Remove empty lines:</b> deletes every line that is blank or contains only spaces and tabs. These are counted separately from duplicates. With it off, blank lines are treated like any other line, so only the first blank line is kept.</li>
+      <li><b>Counts:</b> original lines = lines remaining + duplicates removed + empty lines removed. A final line break at the end of your text is not counted as a line.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var inEl=$("in"), outEl=$("out"), copyBtn=$("copy"), msg=$("msg");
+  var oCase=$("oCase"), oTrim=$("oTrim"), oEmpty=$("oEmpty");
+  var timer=null;
+  var fmt=function(n){ return n.toLocaleString(); };
+
+  function process(text){
+    if(text===""){ return {out:"", orig:0, keep:0, dup:0, empty:0}; }
+    var lines=text.replace(/\r\n?/g,"\n").split("\n");
+    var trailing=false;
+    if(lines.length>1 && lines[lines.length-1]===""){ lines.pop(); trailing=true; }
+
+    var cs=oCase.checked, tr=oTrim.checked, rmEmpty=oEmpty.checked;
+    var seen=new Set(), kept=[], dup=0, empty=0;
+
+    lines.forEach(function(line){
+      var l = tr ? line.trim() : line;
+      if(rmEmpty && line.trim()===""){ empty++; return; }
+      var key = cs ? l : l.toLowerCase();
+      if(seen.has(key)){ dup++; return; }
+      seen.add(key); kept.push(l);
+    });
+
+    var out=kept.join("\n");
+    if(trailing && kept.length) out+="\n";
+    return {out:out, orig:lines.length, keep:kept.length, dup:dup, empty:empty};
+  }
+
+  function update(){
+    var r=process(inEl.value);
+    outEl.value=r.out;
+    $("nOrig").textContent=fmt(r.orig);
+    $("nKeep").textContent=fmt(r.keep);
+    $("nDup").textContent=fmt(r.dup);
+    $("nEmpty").textContent=fmt(r.empty);
+    copyBtn.disabled=!r.out;
+    resetCopy();
+  }
+
+  function resetCopy(){
+    clearTimeout(timer);
+    copyBtn.textContent="Copy"; copyBtn.classList.remove("done"); msg.textContent="";
+  }
+  function success(){
+    copyBtn.textContent="\u2713 Copied"; copyBtn.classList.add("done");
+    msg.textContent="Result copied to the clipboard.";
+    clearTimeout(timer); timer=setTimeout(resetCopy, 2200);
+  }
+  function failure(){
+    msg.textContent="Copy was blocked by the browser. Select the result and press Ctrl+C (Cmd+C on Mac).";
+  }
+  function fallbackCopy(){
+    outEl.focus(); outEl.select();
+    var ok=false;
+    try{ ok=document.execCommand("copy"); }catch(e){}
+    outEl.setSelectionRange(0,0); copyBtn.focus();
+    ok ? success() : failure();
+  }
+
+  copyBtn.addEventListener("click", function(){
+    if(!outEl.value) return;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(outEl.value).then(success, fallbackCopy);
+    }else{
+      fallbackCopy();
+    }
+  });
+
+  inEl.addEventListener("input", update);
+  [oCase,oTrim,oEmpty].forEach(function(c){ c.addEventListener("change", update); });
+  $("clear").addEventListener("click", function(){ inEl.value=""; update(); inEl.focus(); });
+  update();
+})();
+</script>
+</body>
+</html>

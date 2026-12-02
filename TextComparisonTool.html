@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text Comparison Tool</title>
+<style>
+  :root {
+    --bg: #f2f0ea;
+    --panel: #fcfbf8;
+    --ink: #262a31;
+    --muted: #666c76;
+    --line: #d6d2c6;
+    --accent: #2f5d8a;
+    --accent-ink: #fff;
+    --add-bg: #dcf1e2;
+    --add-ink: #14653a;
+    --del-bg: #f8dfdc;
+    --del-ink: #9c2a1f;
+    --gap: #ebe8df;
+    --mark: #f6d365;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15181d; --panel: #1d2127; --ink: #e6e9ee; --muted: #9aa2ad;
+      --line: #343a43; --accent: #7fb2e5; --accent-ink: #0d1824;
+      --add-bg: #17382a; --add-ink: #7fd8a1;
+      --del-bg: #44201d; --del-ink: #f19a90;
+      --gap: #232830; --mark: #e0a526;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif; line-height: 1.5; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .lede { margin: 0 0 22px; color: var(--muted); max-width: 64ch; }
+  .inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .inputs { grid-template-columns: 1fr; } }
+  .inputs label { display: block; font-weight: 600; font-size: 0.92rem; margin-bottom: 6px; }
+  textarea {
+    width: 100%; height: 200px; resize: vertical; white-space: pre; overflow: auto;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.88rem; line-height: 1.5;
+    color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+  }
+  textarea:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 16px 0; }
+  .bar label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.93rem; cursor: pointer; }
+  input[type=checkbox] { accent-color: var(--accent); }
+  button { font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; border-radius: 6px;
+    border: 1px solid var(--accent); padding: 6px 14px; background: transparent; color: var(--accent); }
+  button:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .counts { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+  .pill { font-size: 0.9rem; font-weight: 600; padding: 3px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); }
+  .pill.add { color: var(--add-ink); background: var(--add-bg); border-color: transparent; }
+  .pill.del { color: var(--del-ink); background: var(--del-bg); border-color: transparent; }
+  .msg { color: var(--muted); margin: 8px 0 0; min-height: 1.5em; }
+  .diff { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+  .heads, .row { display: grid; grid-template-columns: 1fr 1fr; }
+  .heads { font-weight: 600; font-size: 0.88rem; background: var(--gap); border-bottom: 1px solid var(--line); }
+  .heads div { padding: 6px 12px; }
+  .heads div + div, .row .cell + .cell { border-left: 1px solid var(--line); }
+  .cell { display: grid; grid-template-columns: 3rem 1.4rem minmax(0, 1fr); min-height: 1.6em;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.85rem; line-height: 1.6; }
+  .cell .n { text-align: right; padding-right: 8px; color: var(--muted); user-select: none; }
+  .cell .m { text-align: center; font-weight: 700; user-select: none; }
+  .cell .t { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 10px; }
+  .cell.del { background: var(--del-bg); color: var(--del-ink); }
+  .cell.add { background: var(--add-bg); color: var(--add-ink); }
+  .cell.gap { background: repeating-linear-gradient(135deg, var(--gap) 0 6px, transparent 6px 12px); }
+  .scroll { max-height: 560px; overflow: auto; }
+  .legend { margin-top: 14px; color: var(--muted); font-size: 0.88rem; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Text Comparison</h1>
+  <p class="lede">Paste the original and the revised text. Lines are compared one by one, and the differences update as you type. Nothing leaves your browser.</p>
+
+  <section class="inputs">
+    <div><label for="orig">Original version</label>
+      <textarea id="orig" spellcheck="false" placeholder="Paste the original text"></textarea></div>
+    <div><label for="rev">Revised version</label>
+      <textarea id="rev" spellcheck="false" placeholder="Paste the revised text"></textarea></div>
+  </section>
+
+  <div class="bar">
+    <label><input type="checkbox" id="ws"> Ignore leading and trailing spaces</label>
+    <label><input type="checkbox" id="onlyDiff"> Show changed lines only</label>
+    <button type="button" id="sample">Load sample</button>
+    <button type="button" id="swap">Swap sides</button>
+    <div class="counts" aria-live="polite">
+      <span class="pill add" id="cAdd">0 added</span>
+      <span class="pill del" id="cDel">0 removed</span>
+      <span class="pill" id="cSame">0 unchanged</span>
+    </div>
+  </div>
+
+  <p class="msg" id="msg" role="status"></p>
+
+  <section class="diff" id="diffBox" hidden>
+    <div class="heads"><div>Original</div><div>Revised</div></div>
+    <div class="scroll" id="rows"></div>
+  </section>
+  <p class="legend">Removed lines are marked with − on the left, added lines with + on the right. Striped cells mean the other side has no matching line. All text is shown as plain text.</p>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var MAX_CELLS = 9000000;
+
+  function toLines(s) {
+    if (s === "") return [];
+    var l = s.split(/\r\n|\r|\n/);
+    if (l.length > 1 && l[l.length - 1] === "") l.pop();
+    return l;
+  }
+
+  // Line diff using longest common subsequence, after trimming shared head and tail.
+  function diff(a, b, key) {
+    var ka = a.map(key), kb = b.map(key);
+    var s = 0;
+    while (s < a.length && s < b.length && ka[s] === kb[s]) s++;
+    var ea = a.length, eb = b.length;
+    while (ea > s && eb > s && ka[ea - 1] === kb[eb - 1]) { ea--; eb--; }
+
+    var ops = [], i;
+    for (i = 0; i < s; i++) ops.push({ t: "eq", a: i, b: i });
+
+    var n = ea - s, m = eb - s;
+    if (n * m > MAX_CELLS) return null;
+    var w = m + 1, L = new Uint32Array((n + 1) * w), x, y;
+    for (x = n - 1; x >= 0; x--) {
+      for (y = m - 1; y >= 0; y--) {
+        L[x * w + y] = ka[s + x] === kb[s + y]
+          ? L[(x + 1) * w + y + 1] + 1
+          : Math.max(L[(x + 1) * w + y], L[x * w + y + 1]);
+      }
+    }
+    x = 0; y = 0;
+    while (x < n && y < m) {
+      if (ka[s + x] === kb[s + y]) { ops.push({ t: "eq", a: s + x, b: s + y }); x++; y++; }
+      else if (L[(x + 1) * w + y] >= L[x * w + y + 1]) { ops.push({ t: "del", a: s + x }); x++; }
+      else { ops.push({ t: "add", b: s + y }); y++; }
+    }
+    while (x < n) { ops.push({ t: "del", a: s + x }); x++; }
+    while (y < m) { ops.push({ t: "add", b: s + y }); y++; }
+    for (i = ea; i < a.length; i++) ops.push({ t: "eq", a: i, b: i - ea + eb });
+    return ops;
+  }
+
+  function cell(cls, num, mark, text) {
+    var c = document.createElement("div");
+    c.className = "cell " + cls;
+    var n = document.createElement("span"); n.className = "n"; n.textContent = num;
+    var m = document.createElement("span"); m.className = "m"; m.textContent = mark;
+    var t = document.createElement("span"); t.className = "t"; t.textContent = text; // plain text only
+    c.appendChild(n); c.appendChild(m); c.appendChild(t);
+    return c;
+  }
+  function row(l, r) {
+    var d = document.createElement("div");
+    d.className = "row"; d.appendChild(l); d.appendChild(r);
+    return d;
+  }
+
+  function run() {
+    var a = toLines($("orig").value), b = toLines($("rev").value);
+    var key = $("ws").checked ? function (s) { return s.trim(); } : function (s) { return s; };
+    var rowsEl = $("rows"), box = $("diffBox"), msg = $("msg");
+    rowsEl.textContent = "";
+
+    if (!a.length && !b.length) {
+      box.hidden = true; msg.textContent = "Paste text into both boxes to compare.";
+      setCounts(0, 0, 0); return;
+    }
+    var ops = diff(a, b, key);
+    if (!ops) {
+      box.hidden = true; setCounts(0, 0, 0);
+      msg.textContent = "These texts are too large to compare line by line in the browser. Try comparing smaller sections.";
+      return;
+    }
+
+    var add = 0, del = 0, same = 0, onlyDiff = $("onlyDiff").checked;
+    var frag = document.createDocumentFragment(), i = 0, dels, adds, k;
+    while (i < ops.length) {
+      var o = ops[i];
+      if (o.t === "eq") {
+        same++;
+        if (!onlyDiff) frag.appendChild(row(cell("", o.a + 1, "", a[o.a]), cell("", o.b + 1, "", b[o.b])));
+        i++;
+      } else {
+        dels = []; adds = [];
+        while (i < ops.length && ops[i].t !== "eq") {
+          if (ops[i].t === "del") dels.push(ops[i].a); else adds.push(ops[i].b);
+          i++;
+        }
+        del += dels.length; add += adds.length;
+        for (k = 0; k < Math.max(dels.length, adds.length); k++) {
+          var l = k < dels.length ? cell("del", dels[k] + 1, "\u2212", a[dels[k]]) : cell("gap", "", "", "");
+          var r = k < adds.length ? cell("add", adds[k] + 1, "+", b[adds[k]]) : cell("gap", "", "", "");
+          frag.appendChild(row(l, r));
+        }
+      }
+    }
+    rowsEl.appendChild(frag);
+    setCounts(add, del, same);
+    box.hidden = false;
+    msg.textContent = (add || del) ? "" : "No differences found. The two versions match line for line.";
+  }
+
+  function setCounts(a, d, s) {
+    $("cAdd").textContent = a + (a === 1 ? " line added" : " lines added");
+    $("cDel").textContent = d + (d === 1 ? " line removed" : " lines removed");
+    $("cSame").textContent = s + " unchanged";
+  }
+
+  $("sample").addEventListener("click", function () {
+    $("orig").value = ["Shopping list", "", "apples", "bread", "milk", "eggs", "coffee"].join("\n");
+    $("rev").value = ["Shopping list", "", "apples", "sourdough bread", "milk", "coffee", "tea", "<b>not bold</b>"].join("\n");
+    run();
+  });
+  $("swap").addEventListener("click", function () {
+    var t = $("orig").value; $("orig").value = $("rev").value; $("rev").value = t; run();
+  });
+  ["orig", "rev"].forEach(function (id) { $(id).addEventListener("input", run); });
+  ["ws", "onlyDiff"].forEach(function (id) { $(id).addEventListener("change", run); });
+  run();
+})();
+</script>
+</body>
+</html>

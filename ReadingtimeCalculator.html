@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading time calculator</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f6f7f9; --card: #fff; --ink: #17243a; --muted: #5a687c; --line: #d8dde5;
+    --accent: #0b7a6b; --accent-bg: #e5f4f1; --bad: #a3263f; --bad-bg: #fbeaed;
+    --font: "Avenir Next", "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 var(--font); }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 16px 56px; }
+  h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 1.1rem; margin: 0 0 10px; }
+  .lede { margin: 0 0 24px; color: var(--muted); max-width: 62ch; }
+  .layout { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; align-items: start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+  .layout .card:last-child { margin-bottom: 0; }
+
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  textarea, input { width: 100%; font: inherit; color: var(--ink); background: #fff; border: 1px solid #b9c1cd; border-radius: 6px; padding: 10px 12px; }
+  textarea { min-height: 340px; resize: vertical; line-height: 1.55; }
+  input[type=number] { font-variant-numeric: tabular-nums; min-height: 44px; text-align: center; }
+  input[aria-invalid="true"] { border-color: var(--bad); background: #fff8f9; }
+  textarea:focus-visible, input:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid #2f6fd0; outline-offset: 1px; }
+
+  button { font: inherit; cursor: pointer; border-radius: 6px; padding: 8px 14px; min-height: 40px; border: 1px solid #b9c1cd; background: #fff; color: var(--ink); font-weight: 600; }
+  button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+
+  .stats { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  .stat-label { color: var(--muted); font-size: .9rem; }
+  .big { font-size: 2.6rem; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .big.dim { color: #9aa5b5; }
+  .sentence { margin: 14px 0 0; padding: 10px 12px; border-radius: 6px; background: var(--accent-bg); border-left: 4px solid var(--accent); color: #064d43; font-size: .95rem; }
+  .sentence.bad { background: var(--bad-bg); border-left-color: var(--bad); color: #6b1427; }
+  .sentence.idle { background: var(--paper); border-left-color: var(--line); color: var(--muted); }
+
+  .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .presets button { text-align: left; line-height: 1.25; padding: 8px 12px; }
+  .presets small { display: block; font-weight: 400; opacity: .8; font-size: .8rem; }
+  .speed { display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; align-items: center; }
+  .speed button { padding: 0; min-height: 44px; font-size: 1.2rem; line-height: 1; }
+  .err { margin: 8px 0 0; color: var(--bad); font-size: .92rem; min-height: 1.4em; }
+  .hint { margin: 6px 0 0; color: var(--muted); font-size: .85rem; }
+
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 20px; margin-top: 20px; }
+  summary { cursor: pointer; font-weight: 650; }
+  details ul { margin: 10px 0 0; padding-left: 20px; }
+  details li { margin-bottom: 6px; max-width: 70ch; }
+  code { background: #eef0f4; padding: 1px 5px; border-radius: 4px; font-size: .9em; }
+
+  @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } textarea { min-height: 220px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Reading time calculator</h1>
+  <p class="lede">Paste any text to see its word count and how long it takes to read at your speed.</p>
+
+  <div class="layout">
+    <section class="card" aria-label="Text">
+      <label for="text">Your text</label>
+      <textarea id="text" placeholder="Paste or type your text here"></textarea>
+      <div class="row">
+        <button type="button" id="sample">Use sample text</button>
+        <button type="button" id="clear">Clear text</button>
+      </div>
+    </section>
+
+    <div>
+      <section class="card" aria-label="Results">
+        <div class="stats">
+          <div><div class="stat-label">Word count</div><div class="big" id="words">0</div></div>
+          <div><div class="stat-label">Estimated reading time</div><div class="big dim" id="time">—</div></div>
+        </div>
+        <p class="sentence idle" id="msg" aria-live="polite"></p>
+      </section>
+
+      <section class="card" aria-labelledby="speed-h">
+        <h2 id="speed-h">Reading speed</h2>
+        <div class="presets" id="presets"></div>
+        <label for="wpm">Words per minute</label>
+        <div class="speed">
+          <button type="button" id="down" aria-label="Decrease speed by 10">−</button>
+          <input id="wpm" type="number" inputmode="numeric" step="1" min="1" max="2000" value="240" aria-describedby="err hint">
+          <button type="button" id="up" aria-label="Increase speed by 10">+</button>
+        </div>
+        <p class="err" id="err" role="alert"></p>
+        <p class="hint" id="hint">Pick a preset, then fine-tune it with the box or the − and + buttons (steps of 10).</p>
+      </section>
+    </div>
+  </div>
+
+  <details>
+    <summary>How words are counted</summary>
+    <ul>
+      <li>The text is split wherever there is a space, tab or line break. Each separated piece is a candidate word.</li>
+      <li>A piece counts as a word only if it contains at least one letter or digit in any script. Numbers such as <code>2026</code> and <code>3.5</code> count as words.</li>
+      <li>Hyphenated terms (<code>well-known</code>), contractions (<code>don’t</code>) and web addresses count as one word each.</li>
+      <li>Stand-alone symbols and punctuation, such as <code>—</code>, <code>&amp;</code> or <code>•</code>, are not counted.</li>
+      <li>Reading time is words ÷ words per minute, converted to seconds and rounded to the nearest second.</li>
+      <li>Languages written without spaces between words, such as Chinese or Japanese, can’t be split this way, so their counts will be too low.</li>
+    </ul>
+  </details>
+</main>
+
+<script>
+(function () {
+  var PRESETS = [
+    { name: 'Careful', wpm: 150, note: 'Study or technical text' },
+    { name: 'Average', wpm: 240, note: 'Everyday silent reading' },
+    { name: 'Brisk', wpm: 300, note: 'Familiar, easy material' },
+    { name: 'Skimming', wpm: 450, note: 'Scanning for the gist' }
+  ];
+  var SAMPLE = 'Reading speed varies a lot from person to person, and even for one person it changes with the material. ' +
+    'A dense technical report is read more slowly than a light magazine article, and unfamiliar vocabulary slows everyone down.\n\n' +
+    'That is why a reading time estimate is best treated as a rule of thumb. It tells you roughly how much of your day a piece of writing will take, ' +
+    'so you can decide whether to read it now or save it for later. If the estimate feels too short or too long, adjust the speed and try again.';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var text = $('text'), wpm = $('wpm'), wordsEl = $('words'), timeEl = $('time'), msg = $('msg'), err = $('err'), presetsEl = $('presets');
+  var presetBtns = [];
+  var hasLetterOrDigit = /[\p{L}\p{N}]/u;
+
+  function countWords(s) {
+    var n = 0, parts = s.split(/\s+/);
+    for (var i = 0; i < parts.length; i++) if (parts[i] && hasLetterOrDigit.test(parts[i])) n++;
+    return n;
+  }
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  function fmtTime(sec) {
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ' min ' + s + ' sec';
+  }
+  function setMsg(cls, t) { msg.className = 'sentence ' + cls; msg.textContent = t; }
+
+  function speedProblem() {
+    var raw = wpm.value.trim();
+    if (raw === '') return 'Enter a reading speed in words per minute.';
+    var v = Number(raw);
+    if (isNaN(v)) return 'Reading speed must be a number.';
+    if (v === 0) return 'Reading speed can’t be 0, because the reading time would never end. Enter at least 1 word per minute.';
+    if (v < 0) return 'Reading speed can’t be negative. Enter at least 1 word per minute.';
+    if (v % 1 !== 0) return 'Enter a whole number of words per minute.';
+    if (v > 2000) return 'Reading speed can’t be above 2,000 words per minute.';
+    return '';
+  }
+
+  function update() {
+    var words = countWords(text.value);
+    wordsEl.textContent = words.toLocaleString('en-US');
+    var problem = speedProblem();
+    wpm.setAttribute('aria-invalid', problem ? 'true' : 'false');
+    err.textContent = problem;
+    presetBtns.forEach(function (b) { b.el.setAttribute('aria-pressed', String(!problem && Number(wpm.value) === b.wpm)); });
+
+    if (problem) {
+      timeEl.className = 'big dim'; timeEl.textContent = '—';
+      setMsg('bad', 'The reading time can’t be calculated until the reading speed is fixed. The word count above is still correct.');
+      return;
+    }
+    var v = Number(wpm.value);
+    if (words === 0) {
+      timeEl.className = 'big dim'; timeEl.textContent = '—';
+      setMsg('idle', text.value.trim() === '' && text.value !== ''
+        ? 'Your text only contains spaces or line breaks, so there are no words to read.'
+        : 'Paste or type some text to see its reading time.');
+      return;
+    }
+    var sec = Math.round(words / v * 60);
+    timeEl.className = 'big';
+    timeEl.textContent = fmtTime(sec);
+    setMsg('', sec === 0
+      ? plural(words, 'word') + ' at ' + v + ' words per minute takes less than a second to read.'
+      : plural(words, 'word') + ' at ' + v + ' words per minute takes ' + fmtTime(sec) + (sec >= 3600 ? ' (about ' + (sec / 3600).toFixed(1) + ' hours)' : '') + ' to read.');
+  }
+
+  PRESETS.forEach(function (p) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', 'false');
+    b.appendChild(document.createTextNode(p.name + ', ' + p.wpm + ' wpm'));
+    var small = document.createElement('small');
+    small.textContent = p.note;
+    b.appendChild(small);
+    b.addEventListener('click', function () { wpm.value = p.wpm; update(); });
+    presetsEl.appendChild(b);
+    presetBtns.push({ el: b, wpm: p.wpm });
+  });
+
+  function nudge(d) {
+    var v = Number(wpm.value);
+    if (wpm.value.trim() === '' || isNaN(v)) v = 240;
+    wpm.value = Math.min(2000, Math.max(1, Math.round(v) + d));
+    update();
+  }
+  $('up').addEventListener('click', function () { nudge(10); });
+  $('down').addEventListener('click', function () { nudge(-10); });
+  $('sample').addEventListener('click', function () { text.value = SAMPLE; update(); text.focus(); });
+  $('clear').addEventListener('click', function () { text.value = ''; update(); text.focus(); });
+  text.addEventListener('input', update);
+  wpm.addEventListener('input', update);
+  update();
+})();
+</script>
+</body>
+</html>

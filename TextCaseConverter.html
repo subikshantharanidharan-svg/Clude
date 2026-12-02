@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text Case Converter</title>
+<style>
+:root{
+  --bg:#EDF2F7; --panel:#FFFFFF; --ink:#12263A; --muted:#5F7186; --line:#CFD9E3;
+  --accent:#0B63CE; --accent-ink:#FFFFFF; --ok:#0F7B4A; --ok-bg:#D8F3E4;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0E1620; --panel:#162331; --ink:#E5EDF5; --muted:#93A6BA; --line:#2A3B4D;
+    --accent:#6AA9FF; --accent-ink:#0A1A2C; --ok:#6EE0A6; --ok-bg:#12382A; color-scheme:dark;}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.55;
+  padding:max(20px,env(safe-area-inset-top)) 20px max(32px,env(safe-area-inset-bottom))}
+main{max-width:980px;margin:0 auto}
+h1{font-size:1.5rem;margin:0 0 4px;letter-spacing:-.01em}
+.sub{margin:0 0 20px;color:var(--muted)}
+fieldset{border:0;margin:0 0 20px;padding:0}
+legend{font-weight:600;margin-bottom:8px;padding:0}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.seg label{position:relative;cursor:pointer}
+.seg input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.seg span{display:block;padding:9px 18px;border-right:1px solid var(--line)}
+.seg label:last-child span{border-right:0}
+.seg input:checked + span{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.seg input:focus-visible + span{outline:3px solid var(--accent);outline-offset:-3px}
+.seg input:checked:focus-visible + span{outline-color:var(--ink)}
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;margin-bottom:6px}
+.head label,.head h2{font-size:1rem;font-weight:600;margin:0}
+textarea{width:100%;min-height:300px;resize:vertical;font:1rem/1.65 var(--sans);padding:14px 16px;border-radius:12px;
+  border:2px solid var(--line);background:var(--panel);color:var(--ink)}
+textarea:focus{outline:none;border-color:var(--accent)}
+#out{background:transparent;border-style:dashed}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:6px 14px}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.copy{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600;min-width:104px}
+button.copy.done{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#msg{min-height:1.5em;margin:8px 0 0;font-size:.92rem;color:var(--muted);text-align:right}
+.rules{margin-top:26px;border-top:1px solid var(--line);padding-top:18px}
+.rules h2{font-size:1.05rem;margin:0 0 8px}
+.rules h3{font-size:.98rem;margin:16px 0 6px}
+.rules ul{margin:0;padding-left:20px;max-width:72ch}
+.rules li{margin:6px 0}
+.rules p{max-width:72ch;margin:0 0 8px}
+code{font-family:var(--mono);font-size:.9em;background:var(--line);padding:1px 5px;border-radius:4px}
+@media (max-width:720px){.panes{grid-template-columns:1fr}textarea{min-height:200px}#msg{text-align:left}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Text Case Converter</h1>
+  <p class="sub">Type or paste text, choose a case, and the converted version appears on the right. Line breaks are kept exactly as you wrote them.</p>
+
+  <fieldset>
+    <legend>Convert to</legend>
+    <div class="seg" id="modes">
+      <label><input type="radio" name="mode" value="upper"><span>UPPERCASE</span></label>
+      <label><input type="radio" name="mode" value="lower"><span>lowercase</span></label>
+      <label><input type="radio" name="mode" value="sentence"><span>Sentence case</span></label>
+      <label><input type="radio" name="mode" value="title" checked><span>Title Case</span></label>
+    </div>
+  </fieldset>
+
+  <div class="panes">
+    <div>
+      <div class="head">
+        <label for="in">Original text</label>
+        <button type="button" id="clear">Clear</button>
+      </div>
+      <textarea id="in" spellcheck="false" placeholder="Paste or type your text here..."></textarea>
+    </div>
+    <div>
+      <div class="head">
+        <h2 id="outH">Converted text</h2>
+        <button type="button" class="copy" id="copy" disabled>Copy</button>
+      </div>
+      <textarea id="out" readonly aria-labelledby="outH" placeholder="Your converted text will appear here."></textarea>
+      <p id="msg" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <section class="rules" aria-labelledby="rulesH">
+    <h2 id="rulesH">Rules used</h2>
+    <p>Only letters change. Punctuation, numbers, spacing and every line break stay as they were.</p>
+
+    <h3>Title Case</h3>
+    <p>These rules follow common English headline style (a blend of AP and Chicago), applied to each line on its own:</p>
+    <ul>
+      <li><b>Capitalize the main words.</b> Nouns, verbs, adjectives, adverbs, pronouns and any word of four or more letters start with a capital letter.</li>
+      <li><b>Keep small words lowercase:</b> <code>a</code> <code>an</code> <code>the</code> <code>and</code> <code>but</code> <code>for</code> <code>nor</code> <code>or</code> <code>so</code> <code>yet</code> <code>as</code> <code>at</code> <code>by</code> <code>in</code> <code>of</code> <code>off</code> <code>on</code> <code>per</code> <code>to</code> <code>up</code> <code>via</code> <code>vs</code>.</li>
+      <li><b>Always capitalize the first and last word of a line,</b> even if it is a small word, and the first word after a colon, period, question mark or exclamation mark.</li>
+      <li><b>Hyphenated words:</b> every part is capitalized (<code>Well-Known</code>, <code>Up-To-Date</code>).</li>
+      <li><b>Apostrophes:</b> only the first letter of the word is capitalized (<code>Don't</code>, not <code>Don'T</code>).</li>
+      <li><b>Acronyms and brand names are kept.</b> A word that already has a capital after its first letter (<code>NASA</code>, <code>iPhone</code>, <code>McDonald</code>) is left as typed. If your whole text is in capitals, it is lowercased first so it can be converted normally.</li>
+    </ul>
+
+    <h3>Sentence case</h3>
+    <ul>
+      <li>All text is lowercased, then the first letter of each line and the first letter after <code>.</code> <code>!</code> <code>?</code> or <code>&hellip;</code> followed by a space is capitalized (a leading quote or bracket is skipped).</li>
+      <li>The word <code>I</code> (including <code>I'm</code>, <code>I'll</code>) is always capitalized.</li>
+      <li>Names, acronyms and other proper nouns are not detected, so they are lowercased. Abbreviations such as <code>e.g.</code> are treated as the end of a sentence.</li>
+    </ul>
+
+    <h3>UPPERCASE and lowercase</h3>
+    <p>Every letter is converted with no exceptions.</p>
+  </section>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var inEl=$("in"), outEl=$("out"), copyBtn=$("copy"), msg=$("msg");
+  var timer=null;
+
+  var MINOR=new Set(["a","an","the","and","but","for","nor","or","so","yet","as","at","by","in","of","off","on","per","to","up","via","vs"]);
+  var TOKEN=/[\p{L}\p{N}\p{M}]+(?:['\u2019][\p{L}\p{N}\p{M}]+)*(?:-[\p{L}\p{N}\p{M}]+(?:['\u2019][\p{L}\p{N}\p{M}]+)*)*/gu;
+  var AFTER_BREAK=/[:.!?\u2026][\s"'\u201C\u2018(\[]*$/;
+
+  function capFirst(w){ return w.replace(/^[\p{L}]/u, function(c){ return c.toUpperCase(); }); }
+  function keepsCaps(w){ return /\p{Lu}/u.test(w.slice(1)); }
+
+  function titleLine(line){
+    var toks=[], m;
+    TOKEN.lastIndex=0;
+    while((m=TOKEN.exec(line))){ toks.push({w:m[0], i:m.index}); }
+    if(!toks.length) return line;
+    var res="", pos=0;
+    toks.forEach(function(t, n){
+      var forced = n===0 || n===toks.length-1 || AFTER_BREAK.test(line.slice(0,t.i));
+      var parts=t.w.split("-"), out;
+      if(parts.length>1){
+        out=parts.map(function(p){ return keepsCaps(p)?p:capFirst(p.toLowerCase()); }).join("-");
+      }else if(keepsCaps(t.w)){
+        out=t.w;
+      }else{
+        var low=t.w.toLowerCase();
+        out=(!forced && MINOR.has(low)) ? low : capFirst(low);
+      }
+      res+=line.slice(pos,t.i)+out;
+      pos=t.i+t.w.length;
+    });
+    return res+line.slice(pos);
+  }
+
+  function title(text){
+    var base = /\p{Ll}/u.test(text) ? text : text.toLowerCase();
+    return base.split(/(\r\n|\r|\n)/).map(function(seg, i){ return i%2 ? seg : titleLine(seg); }).join("");
+  }
+
+  function sentence(text){
+    var s=text.toLowerCase().replace(/\bi\b/g,"I");
+    return s.replace(/(^|[.!?\u2026]["'\u201D\u2019)\]]*[ \t]+)(["'\u201C\u2018(\[]*)(\p{Ll})/gmu,
+      function(_, a, b, c){ return a+b+c.toUpperCase(); });
+  }
+
+  function convert(text, mode){
+    if(mode==="upper") return text.toUpperCase();
+    if(mode==="lower") return text.toLowerCase();
+    if(mode==="sentence") return sentence(text);
+    return title(text);
+  }
+
+  function mode(){ return document.querySelector('input[name="mode"]:checked').value; }
+
+  function update(){
+    outEl.value=convert(inEl.value, mode());
+    copyBtn.disabled=!outEl.value;
+    resetCopy();
+  }
+
+  function resetCopy(){
+    clearTimeout(timer);
+    copyBtn.textContent="Copy"; copyBtn.classList.remove("done"); msg.textContent="";
+  }
+
+  function success(){
+    copyBtn.textContent="\u2713 Copied"; copyBtn.classList.add("done");
+    msg.textContent="Converted text copied to the clipboard.";
+    clearTimeout(timer); timer=setTimeout(resetCopy, 2200);
+  }
+  function failure(){
+    msg.textContent="Copy was blocked by the browser. Select the converted text and press Ctrl+C (Cmd+C on Mac).";
+  }
+
+  function fallbackCopy(){
+    outEl.focus(); outEl.select();
+    var ok=false;
+    try{ ok=document.execCommand("copy"); }catch(e){}
+    outEl.setSelectionRange(0,0); copyBtn.focus();
+    ok ? success() : failure();
+  }
+
+  copyBtn.addEventListener("click", function(){
+    if(!outEl.value) return;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(outEl.value).then(success, fallbackCopy);
+    }else{
+      fallbackCopy();
+    }
+  });
+
+  inEl.addEventListener("input", update);
+  document.querySelectorAll('input[name="mode"]').forEach(function(r){ r.addEventListener("change", update); });
+  $("clear").addEventListener("click", function(){ inEl.value=""; update(); inEl.focus(); });
+  update();
+})();
+</script>
+</body>
+</html>

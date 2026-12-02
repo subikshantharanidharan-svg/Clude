@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Base64 Encoder and Decoder</title><style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#14202b;--mute:#566574;--line:#cfd7de;--acc:#0b6e8a;--accink:#fff;--bad:#b3261e;--ok:#17703a;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10171d;--panel:#18222b;--ink:#e6edf2;--mute:#9aabb8;--line:#2c3b47;--acc:#5cc3e0;--accink:#07222b;--bad:#ff8a80;--ok:#6fd49a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 56px}
+h1{font-size:1.7rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.1rem;margin:0 0 10px}
+p.lead{color:var(--mute);margin:0 0 20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+label{display:block;font-weight:600;margin-bottom:6px}
+label.inline{display:inline-flex;gap:8px;align-items:center;font-weight:400;margin:0}
+textarea,input[type=text]{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px}
+textarea{min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:.95rem;resize:vertical}
+button{font:inherit;font-weight:600;padding:7px 14px;border-radius:6px;border:1px solid var(--acc);background:var(--acc);color:var(--accink);cursor:pointer}
+button.ghost{background:transparent;color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.err{color:var(--bad);font-weight:600;min-height:1.5em;margin-top:6px}
+.note{color:var(--mute);font-size:.92rem}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.out{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-top:8px}
+.out code{font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.callout{border-left:4px solid var(--acc);padding:10px 14px;background:var(--panel);border-radius:0 8px 8px 0;margin-bottom:16px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+:root{--acc:#4a46c4}@media(prefers-color-scheme:dark){:root{--acc:#a9a6ff}}</style></head><body><main><h1>Base64 Encoder and Decoder</h1><p class="lead">Convert UTF-8 text, including Unicode and emoji, to Base64 and back.</p>
+<div class="callout"><strong>Base64 is encoding, not encryption.</strong> Anyone can decode it instantly, so never use it to hide passwords, tokens or other secrets.</div>
+<section class="panel">
+  <h2>Text to Base64</h2>
+  <label for="t1">UTF-8 text</label>
+  <textarea id="t1" spellcheck="false">Hello, 世界 🌍</textarea>
+  <div class="row"><label class="inline"><input type="checkbox" id="us"> URL-safe alphabet (use - and _, no padding)</label></div>
+  <div class="err" id="e1" role="alert"></div>
+  <label for="o1">Base64 result</label>
+  <textarea id="o1" readonly></textarea>
+  <div class="row"><button data-copy="#o1">Copy</button></div>
+</section>
+<section class="panel">
+  <h2>Base64 to text</h2>
+  <label for="t2">Base64</label>
+  <textarea id="t2" spellcheck="false"></textarea>
+  <p class="note">Accepts the standard (+ /) or URL-safe (- _) alphabet. Padding with = is optional. Spaces and line breaks are ignored.</p>
+  <div class="err" id="e2" role="alert"></div>
+  <label for="o2">Decoded text</label>
+  <textarea id="o2" readonly></textarea>
+  <div class="row"><button data-copy="#o2">Copy</button></div>
+</section>
+</main><script>
+const $=s=>document.querySelector(s);
+function copyText(t,btn){
+  const old=btn.textContent;
+  const done=()=>{btn.textContent='Copied';setTimeout(()=>btn.textContent=old,1200)};
+  const fb=()=>{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){btn.textContent='Copy failed'}ta.remove()};
+  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(done,fb);else fb();
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-copy]');if(!b)return;
+  const el=$(b.dataset.copy);const t='value' in el?el.value:el.textContent;
+  if(t)copyText(t,b);
+});
+
+function enc(str){
+  if(typeof str.isWellFormed==='function'&&!str.isWellFormed())throw new Error('The text contains an unpaired surrogate (half of an emoji or similar), which has no valid UTF-8 form. Remove or complete it.');
+  const b=new TextEncoder().encode(str);let s='';
+  for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));
+  return btoa(s);
+}
+function dec(input){
+  const s0=input.replace(/\s+/g,'');if(!s0)return '';
+  const bad=s0.match(/[^A-Za-z0-9+/=_-]/);
+  if(bad)throw new Error('Invalid Base64: the character \u201c'+bad[0]+'\u201d is not allowed. Use letters, digits, + / (or - _) and = padding only.');
+  if(/[+/]/.test(s0)&&/[-_]/.test(s0))throw new Error('Invalid Base64: the standard (+ /) and URL-safe (- _) alphabets are mixed.');
+  const s=s0.replace(/-/g,'+').replace(/_/g,'/');
+  const m=s.match(/^([A-Za-z0-9+/]*)(={0,2})$/);
+  if(!m)throw new Error('Invalid Base64: the = padding can only appear at the end, at most twice.');
+  const body=m[1],pad=m[2];
+  if(body.length%4===1)throw new Error('Invalid Base64: the length is impossible. A single leftover character cannot represent a byte, so the input is probably cut off.');
+  if(pad&&(body.length+pad.length)%4!==0)throw new Error('Invalid Base64: the amount of = padding does not match the length.');
+  let bin;
+  try{bin=atob(body+'='.repeat((4-body.length%4)%4))}catch(e){throw new Error('Invalid Base64: the input could not be decoded.')}
+  const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));
+  try{return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)}
+  catch(e){throw new Error('The Base64 is valid, but the decoded bytes are not valid UTF-8 text. The data may be binary (an image or file) or use another encoding.')}
+}
+function run1(){
+  try{let r=enc($('#t1').value);
+    if($('#us').checked)r=r.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    $('#o1').value=r;$('#e1').textContent='';
+  }catch(e){$('#o1').value='';$('#e1').textContent=e.message}
+}
+function run2(){
+  try{$('#o2').value=dec($('#t2').value);$('#e2').textContent=''}
+  catch(e){$('#o2').value='';$('#e2').textContent=e.message}
+}
+$('#t1').addEventListener('input',run1);$('#us').addEventListener('change',run1);$('#t2').addEventListener('input',run2);
+run1();$('#t2').value=$('#o1').value;run2();
+</script></body></html>

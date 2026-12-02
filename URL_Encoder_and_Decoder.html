@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>URL Encoder and Decoder</title><style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#14202b;--mute:#566574;--line:#cfd7de;--acc:#0b6e8a;--accink:#fff;--bad:#b3261e;--ok:#17703a;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10171d;--panel:#18222b;--ink:#e6edf2;--mute:#9aabb8;--line:#2c3b47;--acc:#5cc3e0;--accink:#07222b;--bad:#ff8a80;--ok:#6fd49a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 56px}
+h1{font-size:1.7rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.1rem;margin:0 0 10px}
+p.lead{color:var(--mute);margin:0 0 20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+label{display:block;font-weight:600;margin-bottom:6px}
+label.inline{display:inline-flex;gap:8px;align-items:center;font-weight:400;margin:0}
+textarea,input[type=text]{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px}
+textarea{min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:.95rem;resize:vertical}
+button{font:inherit;font-weight:600;padding:7px 14px;border-radius:6px;border:1px solid var(--acc);background:var(--acc);color:var(--accink);cursor:pointer}
+button.ghost{background:transparent;color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.err{color:var(--bad);font-weight:600;min-height:1.5em;margin-top:6px}
+.note{color:var(--mute);font-size:.92rem}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.out{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-top:8px}
+.out code{font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.callout{border-left:4px solid var(--acc);padding:10px 14px;background:var(--panel);border-radius:0 8px 8px 0;margin-bottom:16px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+:root{--acc:#1c7a45}@media(prefers-color-scheme:dark){:root{--acc:#6fd49a}}</style></head><body><main><h1>URL Encoder and Decoder</h1><p class="lead">Encode and decode URL components such as query parameter values.</p>
+<div class="callout"><strong>Component encoding, not whole URLs.</strong> This tool uses encodeURIComponent, so characters like : / ? &amp; = # are encoded too. Encode each value separately, then place it into your URL. Do not paste a full URL here.</div>
+<section class="panel">
+  <h2>Encode</h2>
+  <label for="in1">Text or parameter value</label>
+  <textarea id="in1" spellcheck="false">café &amp; crème + 100% 😀</textarea>
+  <div class="err" id="err1" role="alert"></div>
+  <label for="out1">Encoded</label>
+  <textarea id="out1" readonly></textarea>
+  <div class="row"><button data-copy="#out1">Copy</button></div>
+  <p class="note">Spaces become %20 and a plus sign becomes %2B. Letters, digits and - _ . ! ~ * ' ( ) are left as they are.</p>
+</section>
+<section class="panel">
+  <h2>Decode</h2>
+  <label for="in2">Percent-encoded text</label>
+  <textarea id="in2" spellcheck="false">caf%C3%A9%20%26%20cr%C3%A8me%20%2B%20100%25%20%F0%9F%98%80</textarea>
+  <div class="row"><label class="inline"><input type="checkbox" id="plus"> Treat + as a space (HTML form style)</label></div>
+  <p class="note">Plus signs are <strong>not</strong> converted to spaces by default. In a URL path or with standard percent-encoding, + means a literal plus. Only HTML form data (application/x-www-form-urlencoded) uses + for a space, so turn the option on only for that.</p>
+  <div class="err" id="err2" role="alert"></div>
+  <div class="note" id="plusnote"></div>
+  <label for="out2">Decoded</label>
+  <textarea id="out2" readonly></textarea>
+  <div class="row"><button data-copy="#out2">Copy</button></div>
+</section>
+</main><script>
+const $=s=>document.querySelector(s);
+function copyText(t,btn){
+  const old=btn.textContent;
+  const done=()=>{btn.textContent='Copied';setTimeout(()=>btn.textContent=old,1200)};
+  const fb=()=>{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){btn.textContent='Copy failed'}ta.remove()};
+  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(done,fb);else fb();
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-copy]');if(!b)return;
+  const el=$(b.dataset.copy);const t='value' in el?el.value:el.textContent;
+  if(t)copyText(t,b);
+});
+
+function encode(){
+  try{$('#out1').value=encodeURIComponent($('#in1').value);$('#err1').textContent=''}
+  catch(e){$('#out1').value='';$('#err1').textContent='Cannot encode: the text contains an unpaired surrogate (half of an emoji or similar). Remove or complete it.'}
+}
+function decode(){
+  let v=$('#in2').value;const out=$('#out2');out.value='';
+  const plus=(v.match(/\+/g)||[]).length;
+  $('#plusnote').textContent=plus?(plus+' plus sign'+(plus>1?'s':'')+' in the input '+($('#plus').checked?'will be read as spaces.':'will stay as + in the result.')):'';
+  if($('#plus').checked)v=v.replace(/\+/g,' ');
+  try{out.value=decodeURIComponent(v);$('#err2').textContent=''}
+  catch(e){
+    const p=v.search(/%(?![0-9A-Fa-f]{2})/);
+    $('#err2').textContent=p>=0
+      ?'Malformed percent-encoding at position '+(p+1)+': \u201c'+v.slice(p,p+3)+'\u201d must be % followed by two hex digits (0-9, A-F). To keep a literal %, write it as %25.'
+      :'The percent-encoded bytes are not valid UTF-8 (for example a partial sequence like %E2%82). Check that no bytes are missing.';
+  }
+}
+$('#in1').addEventListener('input',encode);$('#in2').addEventListener('input',decode);$('#plus').addEventListener('change',decode);
+encode();decode();
+</script></body></html>

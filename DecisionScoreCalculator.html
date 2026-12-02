@@ -1,0 +1,33 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Decision Score Calculator</title><style>:root{--bg:#fff;--fg:#1c1c1c;--mu:#666;--bd:#d4d4d8;--ac:#2563eb;--cd:#f6f6f8}@media(prefers-color-scheme:dark){:root{--bg:#18181b;--fg:#eee;--mu:#a1a1aa;--bd:#3f3f46;--ac:#60a5fa;--cd:#232327}}*{box-sizing:border-box}body{font:15px/1.5 system-ui,sans-serif;max-width:800px;margin:0 auto;padding:1.5rem 1rem 3rem;background:var(--bg);color:var(--fg)}h1{font-size:1.4rem}label{display:block;font-size:.85rem;color:var(--mu);margin:.6rem 0 .2rem}input,select,textarea,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:.4rem .6rem}input,select,textarea{width:100%}button{cursor:pointer}button.p{background:var(--ac);color:#fff;border-color:var(--ac)}.row{display:flex;gap:.6rem;flex-wrap:wrap}.row>*{flex:1;min-width:120px}.card{background:var(--cd);border:1px solid var(--bd);border-radius:8px;padding:1rem;margin:1rem 0}.err{color:#dc2626}.warn{color:#b45309}.mu{color:var(--mu);font-size:.85rem}table{border-collapse:collapse;width:100%}td,th{padding:.3rem;text-align:left;vertical-align:middle}img,canvas{max-width:100%}</style></head><body><style>td input{min-width:70px}.sc{width:80px}.sc input{width:70px}</style>
+<h1>Decision Score Calculator</h1>
+<p class="mu">Enter your options and criteria. Give each criterion a weight (0 or more) and score every option from 0 to 10 on it. <b>Higher scores must always mean a more desirable outcome</b>: for cost, risk or effort, give a low score to the worse (higher) value.</p>
+<div style="overflow-x:auto"><table id="grid"></table></div>
+<p><button id="ao" type="button">+ Add option</button> <button id="ac" type="button">+ Add criterion</button></p>
+<p id="msg" class="err"></p><div class="card" id="res"></div>
+<p class="mu">Weights are normalized (each weight ÷ total of weights), so only their proportions matter. Weighted score = Σ(normalized weight × score), on a 0–10 scale. The ranking only reflects the judgments you entered; it is a thinking aid, not an objective answer. Options within a tiny rounding tolerance are shown as tied.</p>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let opts=['Option A','Option B','Option C'],crit=[{n:'Cost (low = bad)',w:'3'},{n:'Quality',w:'5'}],S=opts.map(()=>crit.map(()=>'5'));
+function render(){let h='<tr><th></th>'+crit.map((c,j)=>'<th><input data-c="'+j+'" data-f="n" value="'+esc(c.n)+'" aria-label="Criterion name"><input data-c="'+j+'" data-f="w" type="number" min="0" step="any" value="'+esc(c.w)+'" placeholder="Weight" aria-label="Weight"><button type="button" data-rc="'+j+'">Remove</button></th>').join('')+'</tr>';
+ opts.forEach((o,i)=>{h+='<tr><td><input data-o="'+i+'" value="'+esc(o)+'" aria-label="Option name"><button type="button" data-ro="'+i+'">Remove</button></td>'+crit.map((c,j)=>'<td class="sc"><input data-s="'+i+','+j+'" type="number" min="0" max="10" step="any" value="'+esc(S[i][j])+'" aria-label="Score 0 to 10"></td>').join('')+'</tr>'});
+ $('grid').innerHTML=h;calc()}
+$('grid').addEventListener('input',e=>{const t=e.target.dataset;
+ if(t.c!==undefined)crit[+t.c][t.f]=e.target.value;else if(t.o!==undefined)opts[+t.o]=e.target.value;
+ else if(t.s){const[i,j]=t.s.split(',');S[i][j]=e.target.value}calc()});
+$('grid').addEventListener('click',e=>{const t=e.target.dataset;
+ if(t.rc!==undefined){if(crit.length<2)return;crit.splice(+t.rc,1);S.forEach(r=>r.splice(+t.rc,1));render()}
+ if(t.ro!==undefined){if(opts.length<2)return;opts.splice(+t.ro,1);S.splice(+t.ro,1);render()}});
+$('ao').onclick=()=>{opts.push('Option '+(opts.length+1));S.push(crit.map(()=>'5'));render()};
+$('ac').onclick=()=>{crit.push({n:'Criterion '+(crit.length+1),w:'1'});S.forEach(r=>r.push('5'));render()};
+function calc(){let e='';const w=crit.map(c=>c.w===''?NaN:+c.w);
+ if(w.some(x=>isNaN(x)||x<0))e='Every weight must be a number that is 0 or more.';
+ else if(w.reduce((a,b)=>a+b,0)<=0)e='The total of the weights must be greater than 0.';
+ if(!e&&S.some(r=>r.some(x=>x===''||isNaN(+x)||+x<0||+x>10)))e='Every score must be a number from 0 to 10.';
+ $('msg').textContent=e;if(e){$('res').innerHTML='<span class="mu">Fix the input above to see the ranking.</span>';return}
+ const T=w.reduce((a,b)=>a+b,0),R=opts.map((o,i)=>({o:o||'(unnamed)',s:S[i].reduce((a,x,j)=>a+w[j]/T*(+x),0)})).sort((a,b)=>b.s-a.s);
+ let rank=0;R.forEach((r,i)=>{if(i===0||R[i-1].s-r.s>1e-9)rank=i+1;r.r=rank});
+ const ties=R.map(r=>R.filter(x=>x.r===r.r).length>1);
+ $('res').innerHTML='<table><tr><th>Rank</th><th>Option</th><th>Weighted score (0–10)</th></tr>'+R.map((r,i)=>'<tr><td>'+r.r+(ties[i]?' <span class="warn">(tie)</span>':'')+'</td><td>'+esc(r.o)+'</td><td>'+r.s.toFixed(3)+'</td></tr>').join('')+'</table><p class="mu">Normalized weights: '+crit.map((c,j)=>esc(c.n)+' '+(w[j]/T*100).toFixed(1)+'%').join(' · ')+'</p>'}
+render();
+</script></body></html>

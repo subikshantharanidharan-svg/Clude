@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weighted grade calculator</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f6f7f9;
+    --card: #ffffff;
+    --ink: #17243a;
+    --muted: #5a687c;
+    --line: #d8dde5;
+    --ok: #0b7a6b;
+    --warn: #9a4b05;
+    --warn-bg: #fdf3e6;
+    --bad: #a3263f;
+    --bad-bg: #fbeaed;
+    --ok-bg: #e5f4f1;
+    --font: "Avenir Next", "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 var(--font); }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 56px; }
+  h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .lede { margin: 0 0 24px; color: var(--muted); max-width: 60ch; }
+
+  .result { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-bottom: 24px; }
+  .result-top { display: flex; flex-wrap: wrap; gap: 16px 40px; align-items: flex-end; justify-content: space-between; }
+  .grade-label { color: var(--muted); font-size: .9rem; }
+  .grade { font-size: 3.5rem; line-height: 1.05; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .grade small { font-size: 1.6rem; font-weight: 600; margin-left: 2px; }
+  .grade.withheld { color: #9aa5b5; }
+  .total { text-align: right; }
+  .total-num { font-size: 1.5rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .badge { display: inline-block; margin-top: 2px; padding: 2px 10px; border-radius: 99px; font-size: .85rem; font-weight: 600; }
+  .badge.ok { background: var(--ok-bg); color: var(--ok); }
+  .badge.short { background: var(--warn-bg); color: var(--warn); }
+  .badge.over { background: var(--bad-bg); color: var(--bad); }
+
+  .meter { display: flex; height: 34px; margin: 20px 0 6px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: repeating-linear-gradient(135deg, #fff 0 6px, #eef0f4 6px 12px); }
+  .seg { position: relative; height: 100%; border-right: 2px solid #fff; min-width: 2px; }
+  .seg > i { position: absolute; inset: 0 auto 0 0; display: block; }
+  .meter-key { margin: 0; font-size: .85rem; color: var(--muted); }
+
+  .notes { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+  .notes li { padding: 10px 12px; border-radius: 6px; font-size: .95rem; background: var(--warn-bg); color: #5f2f03; border-left: 4px solid var(--warn); }
+  .notes li.bad { background: var(--bad-bg); color: #6b1427; border-left-color: var(--bad); }
+  .notes li.good { background: var(--ok-bg); color: #064d43; border-left-color: var(--ok); }
+
+  .head, .row { display: grid; grid-template-columns: minmax(130px, 1.6fr) 92px 92px 92px minmax(130px, 1.2fr) 40px; gap: 10px; align-items: center; }
+  .head { padding: 0 12px 6px 16px; font-size: .85rem; color: var(--muted); font-weight: 600; }
+  .row { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--c, var(--line)); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+  input { width: 100%; font: inherit; color: var(--ink); background: #fff; border: 1px solid #b9c1cd; border-radius: 6px; padding: 8px 10px; min-height: 40px; }
+  input[type=number] { font-variant-numeric: tabular-nums; }
+  input[aria-invalid="true"] { border-color: var(--bad); background: #fff8f9; }
+  input:focus-visible, button:focus-visible { outline: 3px solid #2f6fd0; outline-offset: 1px; }
+  .contrib { font-variant-numeric: tabular-nums; font-size: .95rem; }
+  .contrib b { font-weight: 650; }
+  .contrib span { display: block; color: var(--muted); font-size: .85rem; }
+  .cell::before { display: none; }
+
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  button { font: inherit; cursor: pointer; border-radius: 6px; padding: 9px 16px; min-height: 40px; border: 1px solid var(--ink); background: var(--ink); color: #fff; font-weight: 600; }
+  button.ghost { background: #fff; color: var(--ink); border-color: #b9c1cd; }
+  button.x { padding: 0; width: 36px; min-height: 36px; background: #fff; color: var(--muted); border-color: var(--line); font-size: 1.2rem; line-height: 1; }
+  button.x:hover { color: var(--bad); border-color: var(--bad); }
+  .empty { padding: 18px; border: 1px dashed #b9c1cd; border-radius: 8px; color: var(--muted); text-align: center; }
+
+  @media (max-width: 720px) {
+    .head { display: none; }
+    .row { grid-template-columns: 1fr 1fr 1fr; grid-template-areas: "name name x" "earned max weight" "contrib contrib contrib"; }
+    .c-name { grid-area: name; } .c-earned { grid-area: earned; } .c-max { grid-area: max; }
+    .c-weight { grid-area: weight; } .c-contrib { grid-area: contrib; } .c-x { grid-area: x; justify-self: end; }
+    .cell::before { display: block; content: attr(data-label); font-size: .8rem; color: var(--muted); margin-bottom: 2px; }
+    .c-x::before, .c-name::before { display: none; }
+    .total { text-align: left; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Weighted grade calculator</h1>
+  <p class="lede">Add each assessment with the marks you earned, the maximum marks, and how much it counts toward the course. Your final grade appears once the weights total exactly 100%.</p>
+
+  <section class="result" aria-labelledby="res-h">
+    <h2 id="res-h" class="grade-label" style="margin:0;font-weight:500">Final grade</h2>
+    <div class="result-top">
+      <div id="grade" class="grade withheld">—</div>
+      <div class="total">
+        <div class="total-num" id="totalNum">0% of 100%</div>
+        <span class="badge short" id="badge">Incomplete</span>
+      </div>
+    </div>
+    <div class="meter" id="meter" role="img" aria-label="Weight meter"></div>
+    <p class="meter-key">Each block’s width is its weight. The dark part shows how much of that weight you earned.</p>
+    <ul class="notes" id="notes" aria-live="polite"></ul>
+  </section>
+
+  <section aria-label="Assessments">
+    <div class="head" aria-hidden="true">
+      <span>Assessment</span><span>Marks earned</span><span>Maximum</span><span>Weight (%)</span><span>Contribution</span><span></span>
+    </div>
+    <div id="rows"></div>
+    <div class="actions">
+      <button type="button" id="add">Add assessment</button>
+      <button type="button" class="ghost" id="clear">Clear all</button>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  var COLORS = ['#0b7a6b', '#2f5d9e', '#b5651d', '#7a4e9c', '#3d7a3d', '#a33b55'];
+  var rows = [
+    { name: 'Assignment 1', earned: '42', max: '50', weight: '20' },
+    { name: 'Midterm exam', earned: '68', max: '100', weight: '30' },
+    { name: 'Final exam', earned: '74', max: '100', weight: '50' }
+  ];
+  var refs = [];
+  var $ = function (id) { return document.getElementById(id); };
+  var rowsEl = $('rows'), meter = $('meter'), notes = $('notes');
+
+  function num(s) { return String(s).trim() === '' ? NaN : Number(s); }
+  function fmt(n, d) { return String(Number(n.toFixed(d === undefined ? 2 : d))); }
+  function label(r, i) { return r.name.trim() || 'Assessment ' + (i + 1); }
+  function color(i) { return COLORS[i % COLORS.length]; }
+
+  function field(cls, dataLabel, el) {
+    var d = document.createElement('div');
+    d.className = 'cell ' + cls;
+    d.setAttribute('data-label', dataLabel);
+    d.appendChild(el);
+    return d;
+  }
+
+  function input(row, key, type, aria, ph) {
+    var el = document.createElement('input');
+    el.type = type;
+    el.value = row[key];
+    el.setAttribute('aria-label', aria);
+    if (ph) el.placeholder = ph;
+    if (type === 'number') { el.min = '0'; el.step = 'any'; el.inputMode = 'decimal'; }
+    el.addEventListener('input', function () { row[key] = el.value; update(); });
+    return el;
+  }
+
+  function render() {
+    rowsEl.innerHTML = '';
+    refs = [];
+    if (!rows.length) {
+      var e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = 'No assessments yet. Select “Add assessment” to start.';
+      rowsEl.appendChild(e);
+    }
+    rows.forEach(function (r, i) {
+      var div = document.createElement('div');
+      div.className = 'row';
+      div.style.setProperty('--c', color(i));
+      var name = input(r, 'name', 'text', 'Assessment name', 'Assessment ' + (i + 1));
+      var earned = input(r, 'earned', 'number', 'Marks earned for ' + label(r, i), '0');
+      var max = input(r, 'max', 'number', 'Maximum marks for ' + label(r, i), '100');
+      var weight = input(r, 'weight', 'number', 'Weight percent for ' + label(r, i), '0');
+      var contrib = document.createElement('div');
+      contrib.className = 'contrib';
+      var x = document.createElement('button');
+      x.type = 'button'; x.className = 'x'; x.textContent = '×';
+      x.setAttribute('aria-label', 'Remove ' + label(r, i));
+      x.addEventListener('click', function () { rows.splice(i, 1); render(); update(); });
+      div.appendChild(field('c-name', 'Assessment', name));
+      div.appendChild(field('c-earned', 'Marks earned', earned));
+      div.appendChild(field('c-max', 'Maximum', max));
+      div.appendChild(field('c-weight', 'Weight (%)', weight));
+      div.appendChild(field('c-contrib', 'Contribution', contrib));
+      div.appendChild(field('c-x', '', x));
+      rowsEl.appendChild(div);
+      refs.push({ earned: earned, max: max, weight: weight, contrib: contrib });
+    });
+  }
+
+  function note(text, cls) {
+    var li = document.createElement('li');
+    if (cls) li.className = cls;
+    li.textContent = text;
+    notes.appendChild(li);
+  }
+
+  function update() {
+    var total = 0, grade = 0, problems = [], segs = [];
+
+    rows.forEach(function (r, i) {
+      var e = num(r.earned), m = num(r.max), w = num(r.weight);
+      var eOk = !isNaN(e) && e >= 0, mOk = !isNaN(m) && m > 0, wOk = !isNaN(w) && w >= 0 && w <= 100;
+      var ref = refs[i];
+      ref.earned.setAttribute('aria-invalid', eOk ? 'false' : 'true');
+      ref.max.setAttribute('aria-invalid', mOk ? 'false' : 'true');
+      ref.weight.setAttribute('aria-invalid', wOk ? 'false' : 'true');
+
+      if (wOk) total += w;
+      var need = [];
+      if (!eOk) need.push('marks earned (0 or more)');
+      if (!mOk) need.push('maximum marks (above 0)');
+      if (!wOk) need.push('a weight between 0 and 100');
+      if (need.length) problems.push(label(r, i) + ': enter ' + need.join(', ') + '.');
+
+      var c = ref.contrib;
+      c.innerHTML = '';
+      if (eOk && mOk && wOk) {
+        var pts = e / m * w;
+        grade += pts;
+        var b = document.createElement('b');
+        b.textContent = fmt(pts) + ' of ' + fmt(w) + ' points';
+        var s = document.createElement('span');
+        s.textContent = 'Score ' + fmt(e / m * 100, 1) + '%' + (e > m ? ' (above maximum, counted as extra credit)' : '');
+        c.appendChild(b); c.appendChild(s);
+      } else {
+        c.textContent = '—';
+      }
+      if (wOk && w > 0) segs.push({ i: i, w: w, fill: eOk && mOk ? Math.min(e / m, 1) * 100 : 0, name: label(r, i) });
+    });
+
+    total = Math.round(total * 1e6) / 1e6;
+    var exact = Math.abs(total - 100) < 1e-6;
+    var scale = Math.max(total, 100);
+
+    // meter
+    meter.innerHTML = '';
+    segs.forEach(function (sg) {
+      var d = document.createElement('div');
+      d.className = 'seg';
+      d.style.width = (sg.w / scale * 100) + '%';
+      d.style.background = 'color-mix(in srgb, ' + color(sg.i) + ' 22%, white)';
+      d.title = sg.name + ': weight ' + fmt(sg.w) + '%';
+      var f = document.createElement('i');
+      f.style.width = sg.fill + '%';
+      f.style.background = color(sg.i);
+      d.appendChild(f);
+      meter.appendChild(d);
+    });
+    meter.setAttribute('aria-label', 'Weights total ' + fmt(total) + ' percent of 100');
+
+    // total + badge
+    $('totalNum').textContent = fmt(total) + '% of 100%';
+    var badge = $('badge');
+    badge.className = 'badge ' + (exact ? 'ok' : total > 100 ? 'over' : 'short');
+    badge.textContent = exact ? 'Weights complete' : total > 100 ? 'Over by ' + fmt(total - 100) + '%' : fmt(100 - total) + '% unassigned';
+
+    // notes
+    notes.innerHTML = '';
+    if (!rows.length) {
+      note('Add at least one assessment. Weights must total exactly 100% before a final grade is shown.');
+    } else if (!exact) {
+      if (total < 100) note('Weights add up to ' + fmt(total) + '%, so ' + fmt(100 - total) + '% of the course grade isn’t accounted for. Raise a weight or add another assessment until the total is exactly 100%.');
+      else note('Weights add up to ' + fmt(total) + '%, which is ' + fmt(total - 100) + '% too much. Lower one or more weights until the total is exactly 100%.', 'bad');
+    }
+    problems.forEach(function (p) { note(p, 'bad'); });
+
+    // final grade
+    var g = $('grade');
+    if (rows.length && exact && !problems.length) {
+      g.className = 'grade';
+      g.innerHTML = '';
+      g.appendChild(document.createTextNode(fmt(grade)));
+      var sm = document.createElement('small');
+      sm.textContent = '%';
+      g.appendChild(sm);
+      note('Final grade is the sum of each assessment’s contribution: ' + fmt(grade) + ' out of 100 points.', 'good');
+    } else {
+      g.className = 'grade withheld';
+      g.textContent = '—';
+      if (rows.length && exact && problems.length) note('Final grade is withheld until every assessment is complete.');
+    }
+  }
+
+  $('add').addEventListener('click', function () {
+    rows.push({ name: '', earned: '', max: '', weight: '' });
+    render(); update();
+    var inputs = rowsEl.querySelectorAll('.c-name input');
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  });
+  $('clear').addEventListener('click', function () { rows = []; render(); update(); });
+
+  render();
+  update();
+})();
+</script>
+</body>
+</html>

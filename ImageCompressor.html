@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Image Compressor</title><style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#14202b;--mute:#566574;--line:#cfd7de;--acc:#0b6e8a;--accink:#fff;--bad:#b3261e;--ok:#17703a;--c1:#d5dbe0;--c2:#f6f8fa;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10171d;--panel:#18222b;--ink:#e6edf2;--mute:#9aabb8;--line:#2c3b47;--acc:#5cc3e0;--accink:#07222b;--bad:#ff8a80;--ok:#6fd49a;--c1:#2b3640;--c2:#38444f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 18px 56px}
+h1{font-size:1.7rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.1rem;margin:0 0 10px}
+p.lead{color:var(--mute);margin:0 0 20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+.panel.drag{outline:3px dashed var(--acc);outline-offset:-6px}
+label{display:block;font-weight:600;margin-bottom:6px}
+label.inline{display:inline-flex;gap:8px;align-items:center;font-weight:400;margin:0 14px 0 0}
+input[type=text],select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px}
+input[type=file]{font:inherit;max-width:100%}
+input[type=range]{width:100%}
+input[type=color]{width:48px;height:36px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
+button{font:inherit;font-weight:600;padding:8px 16px;border-radius:6px;border:1px solid var(--acc);background:var(--acc);color:var(--accink);cursor:pointer}
+button.ghost{background:transparent;color:var(--acc)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.err{color:var(--bad);font-weight:600;min-height:1.5em;margin-top:6px}
+.note{color:var(--mute);font-size:.92rem}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:640px){.two{grid-template-columns:1fr}}
+.callout{border-left:4px solid var(--acc);padding:10px 14px;background:var(--panel);border-radius:0 8px 8px 0;margin-bottom:16px}
+.checker{background:conic-gradient(var(--c1) 25%,var(--c2) 0 50%,var(--c1) 0 75%,var(--c2) 0) 0 0/16px 16px;border:1px solid var(--line);border-radius:6px;padding:8px;text-align:center;overflow:auto}
+.checker canvas,.checker img{max-width:100%;height:auto;display:inline-block;vertical-align:top}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:560px){.stats{grid-template-columns:1fr}}
+.stat .v{font-size:1.5rem;font-weight:700;line-height:1.2}
+.hidden{display:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+:root{--acc:#0f7a5a}@media(prefers-color-scheme:dark){:root{--acc:#6fe0b8}}</style></head><body><main><h1>Image Compressor</h1><p class="lead">Re-save an image as JPEG or WebP at the quality you choose, and see exactly how the file size changes.</p>
+<section class="panel" id="drop">
+  <label for="file">Choose a JPEG, PNG or WebP image</label>
+  <input type="file" id="file" accept="image/jpeg,image/png,image/webp">
+  <p class="note">Or drop an image onto this box. Max 30 MB and 50 megapixels. Your image never leaves this browser.</p>
+  <div class="err" id="ferr" role="alert"></div>
+  <p id="info" class="hidden"></p>
+</section>
+<div id="work" class="hidden">
+<section class="panel">
+  <h2>Settings</h2>
+  <fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600;margin-bottom:6px">Output format</legend>
+    <label class="inline"><input type="radio" name="f" value="image/jpeg" checked> JPEG</label>
+    <label class="inline"><input type="radio" name="f" value="image/webp"> WebP</label></fieldset>
+  <div class="row">
+    <div style="flex:1;min-width:240px"><label for="q">Quality: <output id="qv">75</output></label><input type="range" id="q" min="1" max="100" value="75"></div>
+    <div id="mwrap"><label for="matte">Fill for transparent areas</label><input type="color" id="matte" value="#ffffff"></div>
+  </div>
+  <p class="note" id="tnote"></p>
+</section>
+<section class="panel" aria-live="polite">
+  <h2>Result</h2>
+  <div class="stats">
+    <div class="stat"><div class="note">Original size</div><div class="v" id="so">&ndash;</div></div>
+    <div class="stat"><div class="note">New size</div><div class="v" id="sn">&ndash;</div></div>
+    <div class="stat"><div class="note">Change</div><div class="v" id="sc">&ndash;</div></div>
+  </div>
+  <p id="verdict" class="note" style="margin-bottom:0"></p>
+  <div class="err" id="rerr" role="alert"></div>
+  <div class="row"><button id="dl" disabled>Download compressed image</button></div>
+</section>
+<section class="panel">
+  <div class="two">
+    <div><h2>Original</h2><div class="checker"><img id="po" alt="Original image"></div></div>
+    <div><h2>Compressed</h2><div class="checker"><img id="pn" alt="Compressed image"></div></div>
+  </div>
+</section>
+<div class="callout"><strong>Smaller is not guaranteed.</strong> Results depend on the image and the settings. Files that are already well compressed, or high-quality settings, can produce a file that is the same size or larger. The new file keeps the original pixel dimensions, and metadata such as camera info is removed. Compare the previews before you use the result.</div>
+</div>
+</main><script>
+const $=s=>document.querySelector(s);
+const MAX_BYTES=30*1024*1024,MAX_SRC_PX=50e6;
+const fmt=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB';
+async function sniff(file){
+  const b=new Uint8Array(await file.slice(0,12).arrayBuffer());
+  const s=(a,z)=>String.fromCharCode(...b.slice(a,z));
+  if(b[0]===0xFF&&b[1]===0xD8&&b[2]===0xFF)return 'image/jpeg';
+  if(b[0]===0x89&&s(1,4)==='PNG')return 'image/png';
+  if(s(0,4)==='RIFF'&&s(8,12)==='WEBP')return 'image/webp';
+  return null;
+}
+const EXT={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+const NAME={'image/jpeg':'JPEG','image/png':'PNG','image/webp':'WebP'};
+// Returns {type,img,url,w,h} or throws Error with a user-facing message.
+async function readImage(file){
+  if(!file.size)throw new Error('That file is empty (0 bytes).');
+  if(file.size>MAX_BYTES)throw new Error('That file is '+fmt(file.size)+'. The limit is '+fmt(MAX_BYTES)+'.');
+  const type=await sniff(file);
+  if(!type)throw new Error('This is not a JPEG, PNG or WebP image. The file contents do not match any of those formats, even if the name says otherwise.');
+  const url=URL.createObjectURL(file),img=new Image();
+  try{img.src=url;await img.decode()}
+  catch(e){URL.revokeObjectURL(url);throw new Error('The image could not be read. The file may be corrupt or incomplete.')}
+  const w=img.naturalWidth,h=img.naturalHeight;
+  if(!w||!h){URL.revokeObjectURL(url);throw new Error('The image has no readable dimensions. The file may be corrupt.')}
+  if(w*h>MAX_SRC_PX){URL.revokeObjectURL(url);throw new Error('The image is '+w+' \u00d7 '+h+' px ('+(w*h/1e6).toFixed(1)+' megapixels). The limit is '+(MAX_SRC_PX/1e6)+' megapixels.')}
+  return{type,img,url,w,h};
+}
+const toBlob=(cv,type,q)=>new Promise(res=>{try{cv.toBlob(res,type,q)}catch(e){res(null)}});
+function saveBlob(blob,name){
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+function wireDrop(panel,input,handler){
+  input.addEventListener('change',e=>{const f=e.target.files[0];if(f)handler(f)});
+  ['dragenter','dragover'].forEach(t=>panel.addEventListener(t,e=>{e.preventDefault();panel.classList.add('drag')}));
+  ['dragleave','drop'].forEach(t=>panel.addEventListener(t,e=>{e.preventDefault();panel.classList.remove('drag')}));
+  panel.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)handler(f)});
+}
+
+let S=null,token=0,outBlob=null,outName='',timer=0,newUrl='';
+async function detectAlpha(img,w,h){
+  if(w*h>8e6)return null;
+  try{
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0);
+    const d=x.getImageData(0,0,w,h).data;
+    for(let i=3;i<d.length;i+=4)if(d[i]<255)return true;
+    return false;
+  }catch(e){return null}
+}
+async function load(file){
+  $('#ferr').textContent='';
+  try{
+    const r=await readImage(file);
+    if(S)URL.revokeObjectURL(S.url);
+    const alpha=r.type==='image/jpeg'?false:await detectAlpha(r.img,r.w,r.h);
+    S={...r,file,alpha};
+    $('#info').classList.remove('hidden');
+    $('#info').textContent=file.name+' \u2014 '+NAME[r.type]+', '+r.w+' \u00d7 '+r.h+' px';
+    $('#work').classList.remove('hidden');
+    $('#po').src=r.url;$('#so').textContent=fmt(file.size);
+    render();
+  }catch(e){$('#ferr').textContent=e.message}
+}
+const type=()=>document.querySelector('input[name=f]:checked').value;
+function schedule(){clearTimeout(timer);timer=setTimeout(render,200)}
+async function render(){
+  if(!S)return;
+  const my=++token,t=type();
+  $('#mwrap').classList.toggle('hidden',t!=='image/jpeg'||S.alpha===false);
+  $('#tnote').textContent=t==='image/webp'
+    ?(S.alpha?'This image has transparent areas. WebP keeps them.':'WebP supports transparency, so any transparent areas are kept.')
+    :(S.alpha===true?'This image has transparent areas. JPEG cannot store transparency, so they are filled with the color above.'
+      :S.alpha===false?'No transparency found, so JPEG export will not change how this image looks.'
+      :'JPEG cannot store transparency. If this image has transparent areas, they are filled with the color above.');
+  const cv=document.createElement('canvas');cv.width=S.w;cv.height=S.h;
+  const ctx=cv.getContext('2d');
+  const fail=m=>{outBlob=null;$('#dl').disabled=true;$('#sn').textContent='\u2013';$('#sc').textContent='\u2013';$('#verdict').textContent='';$('#rerr').textContent=m};
+  if(!ctx)return fail('This browser could not create a canvas for an image this large.');
+  if(t==='image/jpeg'){ctx.fillStyle=$('#matte').value;ctx.fillRect(0,0,S.w,S.h)}
+  ctx.drawImage(S.img,0,0);
+  const blob=await toBlob(cv,t,(+$('#q').value)/100);
+  if(my!==token)return;
+  if(!blob)return fail('The image could not be compressed.');
+  if(blob.type!==t)return fail('This browser cannot export '+NAME[t]+'. Choose the other format.');
+  $('#rerr').textContent='';
+  outBlob=blob;
+  outName=(S.file.name.replace(/\.[^.]+$/,'')||'image')+'-compressed.'+EXT[t];
+  const o=S.file.size,n=blob.size,pct=(n-o)/o*100;
+  $('#sn').textContent=fmt(n);
+  $('#sc').textContent=Math.abs(pct)<0.05?'0% (same size)':(pct<0?'\u2212':'+')+Math.abs(pct).toFixed(1)+'% ('+(pct<0?'smaller':'larger')+')';
+  $('#verdict').textContent=n>=o
+    ?'This result is not smaller than the original. That happens with images that are already well compressed. Try a lower quality, the other format, or keep the original file.'
+    :'Saved '+fmt(o-n)+'. Check the preview to make sure the quality is acceptable.';
+  if(newUrl)URL.revokeObjectURL(newUrl);
+  newUrl=URL.createObjectURL(blob);$('#pn').src=newUrl;
+  $('#dl').disabled=false;
+}
+document.querySelectorAll('input[name=f]').forEach(r=>r.addEventListener('change',render));
+$('#q').addEventListener('input',()=>{$('#qv').textContent=$('#q').value;schedule()});
+$('#matte').addEventListener('input',schedule);
+$('#dl').onclick=()=>{if(outBlob)saveBlob(outBlob,outName)};
+wireDrop($('#drop'),$('#file'),load);
+</script></body></html>

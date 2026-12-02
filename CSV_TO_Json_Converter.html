@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSV to JSON Converter</title>
+<style>
+  :root {
+    --bg: #f3efe6;
+    --panel: #fdfbf6;
+    --ink: #2b2a26;
+    --muted: #6e6a5f;
+    --line: #d8d1c0;
+    --accent: #9a5b00;
+    --accent-ink: #fff;
+    --ok-bg: #dcf1e2; --ok-ink: #14653a;
+    --err-bg: #f8dfdc; --err-ink: #9c2a1f;
+    --warn-bg: #faecc8; --warn-ink: #6d4700;
+    --mark: #4a90e2;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1814; --panel: #23201a; --ink: #ece7da; --muted: #a39d8d;
+      --line: #3d382d; --accent: #f0b35c; --accent-ink: #261800;
+      --ok-bg: #17382a; --ok-ink: #7fd8a1;
+      --err-bg: #44201d; --err-ink: #f19a90;
+      --warn-bg: #43361a; --warn-ink: #f2cf84;
+      --mark: #6aa8f0;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif; line-height: 1.5; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .lede { margin: 0 0 22px; color: var(--muted); max-width: 66ch; }
+  label.l { display: block; font-weight: 600; font-size: 0.92rem; margin-bottom: 6px; }
+  textarea {
+    width: 100%; height: 240px; resize: vertical; white-space: pre; overflow: auto;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.86rem; line-height: 1.5;
+    color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px;
+  }
+  textarea:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+  .filerow { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 10px; }
+  .filerow input[type=file] { font: inherit; font-size: 0.9rem; max-width: 100%; }
+  .filename { color: var(--muted); font-size: 0.9rem; }
+  .options {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px 24px;
+    padding: 14px 18px; margin: 14px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  }
+  .opt label.t { display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 4px; }
+  .opt .hint { display: block; color: var(--muted); font-size: 0.82rem; margin-top: 3px; }
+  .check { display: flex; align-items: flex-start; gap: 8px; font-size: 0.93rem; cursor: pointer; font-weight: 600; }
+  input[type=checkbox] { accent-color: var(--accent); margin-top: 4px; }
+  select { font: inherit; font-size: 0.92rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; max-width: 100%; }
+  button { font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer; border-radius: 6px;
+    border: 1px solid var(--accent); background: transparent; color: var(--accent); padding: 7px 16px; }
+  button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  button.primary { background: var(--accent); color: var(--accent-ink); }
+  button.primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--accent); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .status { border-radius: 8px; padding: 10px 14px; margin: 0 0 12px; display: none; }
+  .status.show { display: block; }
+  .status.ok { background: var(--ok-bg); color: var(--ok-ink); }
+  .status.err { background: var(--err-bg); color: var(--err-ink); }
+  .status.warn { background: var(--warn-bg); color: var(--warn-ink); }
+  .status p { margin: 2px 0; overflow-wrap: anywhere; }
+  .outhead { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .outhead label { margin: 0; }
+  .btns { display: flex; gap: 8px; }
+  .note { margin-top: 18px; color: var(--muted); font-size: 0.88rem; max-width: 76ch; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>CSV to JSON Converter</h1>
+  <p class="lede">Paste CSV or open a local file, choose how to read it, and download the JSON. Everything happens in your browser, and nothing is uploaded.</p>
+
+  <div class="filerow">
+    <label for="file" style="font-weight:600;font-size:0.92rem">Open a CSV file</label>
+    <input type="file" id="file" accept=".csv,.tsv,.txt,text/csv,text/plain">
+    <span class="filename" id="fname"></span>
+    <button type="button" id="sample">Load sample</button>
+    <button type="button" id="clear">Clear</button>
+  </div>
+
+  <label class="l" for="in">CSV input</label>
+  <textarea id="in" spellcheck="false" placeholder='name,city,note&#10;Ada,London,"Likes ""big"" ideas, and commas"&#10;Alan,"Wilmslow",&#34;Two-line&#10;note&#34;'></textarea>
+
+  <section class="options" aria-label="Conversion options">
+    <div class="opt">
+      <label class="check"><input type="checkbox" id="hdr" checked> Use first row as headers</label>
+      <span class="hint">Off gives an array of arrays instead of objects.</span>
+    </div>
+    <div class="opt">
+      <label class="t" for="delim">Delimiter</label>
+      <select id="delim">
+        <option value=",">Comma ( , )</option>
+        <option value=";">Semicolon ( ; )</option>
+        <option value="&#9;">Tab</option>
+        <option value="|">Pipe ( | )</option>
+      </select>
+    </div>
+    <div class="opt">
+      <label class="t" for="dup">Duplicate headers</label>
+      <select id="dup">
+        <option value="rename">Rename: id, id_2, id_3</option>
+        <option value="array">Group values into an array</option>
+        <option value="first">Keep the first value</option>
+        <option value="last">Keep the last value</option>
+        <option value="error">Stop with an error</option>
+      </select>
+      <span class="hint">Only matters when the same header name appears twice.</span>
+    </div>
+    <div class="opt">
+      <label class="check"><input type="checkbox" id="types"> Convert numbers, true, false and null</label>
+      <span class="hint">Off keeps every value as a string. Values like 007 or very long integers always stay strings.</span>
+    </div>
+    <div class="opt">
+      <label class="check"><input type="checkbox" id="pretty" checked> Pretty-print output</label>
+    </div>
+  </section>
+
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+
+  <div class="outhead">
+    <label class="l" for="out">JSON output</label>
+    <div class="btns">
+      <button type="button" id="copy">Copy</button>
+      <button type="button" id="download" class="primary" disabled>Download JSON</button>
+    </div>
+  </div>
+  <textarea id="out" readonly spellcheck="false" placeholder="The converted JSON appears here."></textarea>
+
+  <p class="note">Quoted fields may contain delimiters, line breaks and doubled quotes (<code>""</code> for one quote). Completely empty lines are skipped. Rows with fewer fields than the header are filled with empty strings, and extra fields are added as <code>column_N</code> keys. A leading byte-order mark is ignored.</p>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var input = $("in"), out = $("out"), box = $("status");
+  var baseName = "data", timer = null, lastJSON = "";
+
+  // State-machine CSV parser (RFC 4180 style, tolerant of stray quotes).
+  function parseCSV(text, d) {
+    var rows = [], row = [], f = "", i = 0, n = text.length;
+    var inQ = false, fieldStart = true, qRow = 0;
+    if (text.charCodeAt(0) === 0xFEFF) i = 1;
+    function endField() { row.push(f); f = ""; fieldStart = true; }
+    function endRow() {
+      endField();
+      if (!(row.length === 1 && row[0] === "")) rows.push(row);
+      row = [];
+    }
+    while (i < n) {
+      var c = text[i];
+      if (inQ) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { f += '"'; i += 2; continue; }
+          inQ = false; i++; continue;
+        }
+        f += c; i++; continue;
+      }
+      if (c === '"' && fieldStart) { inQ = true; fieldStart = false; qRow = rows.length + 1; i++; continue; }
+      if (c === d) { endField(); i++; continue; }
+      if (c === "\r" || c === "\n") {
+        if (c === "\r" && text[i + 1] === "\n") i++;
+        endRow(); i++; continue;
+      }
+      f += c; fieldStart = false; i++;
+    }
+    if (inQ) return { error: "A quoted field that starts in row " + qRow + " is never closed. Add the missing closing quote." };
+    if (f !== "" || row.length > 0 || !fieldStart) endRow();
+    return { rows: rows };
+  }
+
+  function convertValue(v, typed) {
+    if (!typed) return v;
+    if (v === "true") return true;
+    if (v === "false") return false;
+    if (v === "null") return null;
+    if (/^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/.test(v)) {
+      var num = Number(v);
+      if (isFinite(num) && (/[.eE]/.test(v) || Number.isSafeInteger(num))) return num;
+    }
+    return v;
+  }
+
+  function show(kind, lines) {
+    box.className = "status show " + kind;
+    box.textContent = "";
+    lines.forEach(function (t) { var p = document.createElement("p"); p.textContent = t; box.appendChild(p); });
+  }
+  function clearOut(kind, lines) {
+    out.value = ""; lastJSON = ""; $("download").disabled = true;
+    if (lines) show(kind, lines); else box.className = "status";
+  }
+
+  function convert() {
+    var text = input.value;
+    if (!text.trim()) { clearOut(); return; }
+    var res = parseCSV(text, $("delim").value);
+    if (res.error) { clearOut("err", ["Could not read the CSV.", res.error]); return; }
+    var rows = res.rows;
+    if (!rows.length) { clearOut("err", ["No rows found in the input."]); return; }
+
+    var typed = $("types").checked, notes = [], kind = "ok", data, summary;
+
+    if (!$("hdr").checked) {
+      data = rows.map(function (r) { return r.map(function (v) { return convertValue(v, typed); }); });
+      summary = rows.length + (rows.length === 1 ? " row" : " rows") + " converted to arrays.";
+    } else {
+      var headers = rows[0].map(function (h, j) { h = h.trim(); return h === "" ? "column_" + (j + 1) : h; });
+      var positions = {}, dupNames = [];
+      headers.forEach(function (h, j) { (positions[h] = positions[h] || []).push(j + 1); });
+      Object.keys(positions).forEach(function (h) { if (positions[h].length > 1) dupNames.push(h); });
+      var mode = $("dup").value, names = headers.slice(), dupSet = {};
+
+      if (dupNames.length) {
+        var desc = dupNames.map(function (h) { return "“" + h + "” (columns " + positions[h].join(", ") + ")"; }).join("; ");
+        if (mode === "error") {
+          clearOut("err", ["Duplicate headers found: " + desc + ".", "Choose another duplicate-header option, or rename the columns in the first row."]);
+          return;
+        }
+        if (mode === "rename") {
+          var used = {}; names = [];
+          headers.forEach(function (h) { used[h] = (used[h] || 0); });
+          var count = {};
+          headers.forEach(function (h) {
+            count[h] = (count[h] || 0) + 1;
+            var nm = count[h] === 1 ? h : h + "_" + count[h];
+            while (count[h] > 1 && (nm in used) && used[nm] !== undefined && headers.indexOf(nm) !== -1) { count[h]++; nm = h + "_" + count[h]; }
+            used[nm] = 1; names.push(nm);
+          });
+        }
+        if (mode === "array") dupNames.forEach(function (h) { dupSet[h] = true; });
+        var how = { rename: "renamed with numeric suffixes", array: "grouped into arrays", first: "resolved by keeping the first value", last: "resolved by keeping the last value" }[mode];
+        notes.push("Duplicate headers " + desc + " were " + how + ".");
+        kind = "warn";
+      }
+
+      var mismatched = 0;
+      data = rows.slice(1).map(function (r) {
+        var obj = Object.create(null);
+        if (r.length !== headers.length) mismatched++;
+        var len = Math.max(headers.length, r.length);
+        for (var j = 0; j < len; j++) {
+          var v = j < r.length ? convertValue(r[j], typed) : "";
+          var key = j < headers.length ? names[j] : "column_" + (j + 1);
+          if (j >= headers.length) { while (key in obj) key += "_"; obj[key] = v; continue; }
+          if (mode === "array" && dupSet[key]) { (obj[key] = obj[key] || []).push(v); }
+          else if (mode === "first" && key in obj) { continue; }
+          else obj[key] = v;
+        }
+        return obj;
+      });
+      if (mismatched) {
+        notes.push(mismatched + (mismatched === 1 ? " row has" : " rows have") + " a different number of fields than the header. Missing values became empty strings, and extra values were added as column_N keys.");
+        kind = "warn";
+      }
+      summary = data.length + (data.length === 1 ? " row" : " rows") + " converted, " + headers.length + (headers.length === 1 ? " column." : " columns.");
+      if (!data.length) notes.push("Only a header row was found, so the result is an empty array.");
+    }
+
+    lastJSON = JSON.stringify(data, null, $("pretty").checked ? 2 : 0);
+    out.value = lastJSON;
+    $("download").disabled = false;
+    show(kind, [summary].concat(notes));
+  }
+
+  function schedule() { clearTimeout(timer); timer = setTimeout(convert, 200); }
+
+  $("file").addEventListener("change", function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      input.value = String(reader.result);
+      baseName = f.name.replace(/\.[^.]+$/, "") || "data";
+      $("fname").textContent = f.name;
+      if (/\.tsv$/i.test(f.name)) $("delim").value = "\t";
+      convert();
+    };
+    reader.onerror = function () { clearOut("err", ["The file could not be read."]); };
+    reader.readAsText(f);
+  });
+
+  $("sample").addEventListener("click", function () {
+    input.value = 'id,name,quote,id\n1,Ada,"Likes ""big"" ideas, and commas",A\n2,Alan,"Two-line\nnote",B\n3,Grace,Short';
+    baseName = "sample"; $("fname").textContent = ""; convert();
+  });
+  $("clear").addEventListener("click", function () {
+    input.value = ""; $("file").value = ""; $("fname").textContent = ""; baseName = "data"; clearOut(); input.focus();
+  });
+
+  $("download").addEventListener("click", function () {
+    if (!lastJSON) return;
+    var blob = new Blob([lastJSON], { type: "application/json" });
+    var url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = baseName + ".json";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  });
+
+  $("copy").addEventListener("click", function () {
+    var btn = this;
+    function flash(m) { btn.textContent = m; setTimeout(function () { btn.textContent = "Copy"; }, 1500); }
+    if (!lastJSON) { flash("Nothing to copy"); return; }
+    function fallback() {
+      out.focus(); out.select();
+      var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+      out.setSelectionRange(0, 0); flash(ok ? "Copied" : "Copy failed");
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(lastJSON).then(function () { flash("Copied"); }, fallback);
+    } else fallback();
+  });
+
+  input.addEventListener("input", schedule);
+  ["hdr", "delim", "dup", "types", "pretty"].forEach(function (id) { $(id).addEventListener("change", convert); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text Sorter</title>
+<style>
+  :root {
+    --bg: #eef1ee;
+    --panel: #fbfcfa;
+    --ink: #16303a;
+    --muted: #556a70;
+    --line: #c5d0cc;
+    --accent: #0f5f6b;
+    --accent-ink: #ffffff;
+    --mark: #f2c14e;
+    --warn: #8a4b0f;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101a1e;
+      --panel: #172429;
+      --ink: #e3ece9;
+      --muted: #9bb0b0;
+      --line: #2c4047;
+      --accent: #5cc3d1;
+      --accent-ink: #07191d;
+      --mark: #e0a526;
+      --warn: #f0b36a;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .lede { margin: 0 0 24px; color: var(--muted); max-width: 60ch; }
+
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 20px 32px;
+    padding: 16px 18px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    margin-bottom: 16px;
+  }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  legend { font-weight: 600; font-size: 0.9rem; padding: 0; margin-bottom: 6px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.95rem; }
+  input[type="radio"] { accent-color: var(--accent); }
+  fieldset:disabled { opacity: 0.45; }
+  fieldset:disabled label { cursor: not-allowed; }
+  select {
+    font: inherit; font-size: 0.95rem; color: var(--ink);
+    background: var(--bg); border: 1px solid var(--line);
+    border-radius: 6px; padding: 4px 8px;
+  }
+
+  .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .panes { grid-template-columns: 1fr; } }
+  .pane { display: flex; flex-direction: column; min-width: 0; }
+  .pane-head {
+    display: flex; align-items: center; justify-content: space-between;
+    min-height: 40px; margin-bottom: 6px;
+  }
+  .pane-head h2 { font-size: 1rem; margin: 0; }
+  textarea {
+    width: 100%; height: 320px; resize: vertical;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.9rem; line-height: 1.5;
+    color: var(--ink); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px; white-space: pre; overflow: auto;
+  }
+  textarea:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 3px solid var(--mark); outline-offset: 2px;
+  }
+  button {
+    font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+    border-radius: 6px; border: 1px solid var(--accent);
+    padding: 6px 14px;
+  }
+  .primary { background: var(--accent); color: var(--accent-ink); }
+  .primary:hover { filter: brightness(1.08); }
+  .ghost { background: transparent; color: var(--accent); }
+  .ghost:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .head-actions { display: flex; gap: 8px; }
+
+  .status { margin: 12px 0 0; min-height: 1.5em; font-size: 0.92rem; color: var(--muted); }
+  .status .warn { color: var(--warn); font-weight: 600; }
+
+  .notes {
+    margin-top: 28px; padding: 18px 20px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  }
+  .notes h2 { font-size: 1.1rem; margin: 0 0 10px; }
+  .notes h3 { font-size: 0.95rem; margin: 16px 0 4px; }
+  .notes p, .notes li { font-size: 0.93rem; max-width: 72ch; margin: 4px 0; }
+  .notes ul { padding-left: 20px; margin: 4px 0; }
+  .notes code {
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem;
+    background: var(--bg); padding: 1px 5px; border-radius: 4px;
+  }
+  .sr { position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Text Sorter</h1>
+  <p class="lede">Paste text with one item per line. It sorts as you type, and nothing leaves your browser.</p>
+
+  <section class="controls" aria-label="Sort options">
+    <fieldset>
+      <legend>Sort by</legend>
+      <div class="opts">
+        <label><input type="radio" name="kind" value="alpha" checked> Alphabetical</label>
+        <label><input type="radio" name="kind" value="numeric"> Numeric</label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Direction</legend>
+      <div class="opts">
+        <label><input type="radio" name="dir" value="asc" checked> Ascending (A–Z, low–high)</label>
+        <label><input type="radio" name="dir" value="desc"> Descending (Z–A, high–low)</label>
+      </div>
+    </fieldset>
+    <fieldset id="caseSet">
+      <legend>Letter case (alphabetical only)</legend>
+      <div class="opts">
+        <label><input type="radio" name="case" value="insensitive" checked> Case-insensitive</label>
+        <label><input type="radio" name="case" value="sensitive"> Case-sensitive</label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend><label for="blankMode" style="font-weight:600">Blank lines</label></legend>
+      <select id="blankMode">
+        <option value="remove">Remove them</option>
+        <option value="end">Keep them at the end</option>
+      </select>
+    </fieldset>
+    <fieldset id="invalidSet">
+      <legend><label for="invalidMode" style="font-weight:600">Invalid numbers (numeric only)</label></legend>
+      <select id="invalidMode">
+        <option value="end">Keep them at the end</option>
+        <option value="remove">Remove them</option>
+      </select>
+    </fieldset>
+  </section>
+
+  <section class="panes">
+    <div class="pane">
+      <div class="pane-head">
+        <h2><label for="input">Your text</label></h2>
+        <div class="head-actions">
+          <button type="button" class="ghost" id="sample">Load sample</button>
+          <button type="button" class="ghost" id="clear">Clear</button>
+        </div>
+      </div>
+      <textarea id="input" spellcheck="false" placeholder="Paste or type lines here, for example:&#10;pear&#10;Apple&#10;banana"></textarea>
+    </div>
+    <div class="pane">
+      <div class="pane-head">
+        <h2><label for="output">Sorted result</label></h2>
+        <button type="button" class="primary" id="copy">Copy results</button>
+      </div>
+      <textarea id="output" readonly spellcheck="false" placeholder="Sorted lines appear here."></textarea>
+    </div>
+  </section>
+
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+
+  <section class="notes" aria-labelledby="notesTitle">
+    <h2 id="notesTitle">How sorting works</h2>
+
+    <h3>Blank lines</h3>
+    <ul>
+      <li>A line is blank if it is empty or contains only spaces and tabs.</li>
+      <li>By default, blank lines are removed from the result.</li>
+      <li>Choose “Keep them at the end” to preserve them. They are never sorted in with your text, and they always sit after the sorted lines.</li>
+    </ul>
+
+    <h3>Alphabetical</h3>
+    <ul>
+      <li>Case-insensitive treats “apple” and “Apple” as equal, so they stay in their original order relative to each other.</li>
+      <li>Case-sensitive compares exact characters. Uppercase letters come before lowercase ones, so “Zebra” sorts before “apple” when ascending.</li>
+      <li>Digits sort as text: “10” comes before “9”. Use Numeric to compare them as numbers.</li>
+    </ul>
+
+    <h3>Numeric</h3>
+    <ul>
+      <li>A line is a valid number only if the whole line (ignoring surrounding spaces) is a number, such as <code>42</code>, <code>-3.5</code>, <code>+7</code>, <code>.25</code> or <code>1e3</code>.</li>
+      <li>Anything else is invalid, including <code>12 apples</code>, <code>1,234</code>, <code>abc</code> and <code>NaN</code>.</li>
+      <li>By default, invalid lines are kept at the end in their original order, so no data is lost. You can remove them instead.</li>
+      <li>When descending, valid numbers are reversed but invalid lines still go last.</li>
+    </ul>
+
+    <h3>Other details</h3>
+    <ul>
+      <li>Equal items keep their original relative order.</li>
+      <li>Leading and trailing spaces are kept in the output but ignored when sorting numbers.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var input = $("input"), output = $("output"), statusEl = $("status");
+  var NUM_RE = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+
+  function val(name) {
+    return document.querySelector('input[name="' + name + '"]:checked').value;
+  }
+
+  function compareText(a, b, caseSensitive) {
+    if (!caseSensitive) { a = a.toLowerCase(); b = b.toLowerCase(); }
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
+
+  function sortText() {
+    var kind = val("kind"), dir = val("dir"), cs = val("case") === "sensitive";
+    var blankMode = $("blankMode").value, invalidMode = $("invalidMode").value;
+    var sign = dir === "desc" ? -1 : 1;
+
+    $("caseSet").disabled = kind !== "alpha";
+    $("invalidSet").disabled = kind !== "numeric";
+
+    var raw = input.value;
+    if (raw === "") {
+      output.value = "";
+      statusEl.textContent = "Paste some lines to get started.";
+      return;
+    }
+
+    var lines = raw.split(/\r\n|\r|\n/);
+    // Ignore the single empty piece produced by a trailing newline.
+    if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
+
+    var blanks = [], items = [];
+    lines.forEach(function (line) {
+      if (line.trim() === "") blanks.push(line); else items.push(line);
+    });
+
+    var sorted, invalid = [];
+    if (kind === "alpha") {
+      sorted = items
+        .map(function (t, i) { return { t: t, i: i }; })
+        .sort(function (x, y) {
+          return sign * compareText(x.t, y.t, cs) || x.i - y.i;
+        })
+        .map(function (o) { return o.t; });
+    } else {
+      var nums = [];
+      items.forEach(function (t, i) {
+        var s = t.trim();
+        if (NUM_RE.test(s) && isFinite(Number(s))) nums.push({ t: t, n: Number(s), i: i });
+        else invalid.push(t);
+      });
+      nums.sort(function (x, y) {
+        return sign * (x.n < y.n ? -1 : x.n > y.n ? 1 : 0) || x.i - y.i;
+      });
+      sorted = nums.map(function (o) { return o.t; });
+      if (invalidMode === "end") sorted = sorted.concat(invalid);
+    }
+
+    if (blankMode === "end") sorted = sorted.concat(blanks);
+    output.value = sorted.join("\n");
+
+    var parts = [lines.length + (lines.length === 1 ? " line" : " lines") + " read"];
+    if (blanks.length) {
+      parts.push(blanks.length + (blanks.length === 1 ? " blank line " : " blank lines ") +
+        (blankMode === "remove" ? "removed" : "moved to the end"));
+    }
+    var html = parts.join(", ") + ".";
+    if (kind === "numeric" && invalid.length) {
+      html += ' <span class="warn">' + invalid.length + (invalid.length === 1 ? " invalid number " : " invalid numbers ") +
+        (invalidMode === "end" ? "kept at the end" : "removed") + ".</span>";
+    }
+    statusEl.innerHTML = html;
+  }
+
+  function flash(msg) {
+    var btn = $("copy"), old = "Copy results";
+    btn.textContent = msg;
+    setTimeout(function () { btn.textContent = old; }, 1600);
+  }
+
+  $("copy").addEventListener("click", function () {
+    var text = output.value;
+    if (!text) { flash("Nothing to copy"); return; }
+    function fallback() {
+      output.focus(); output.select();
+      try { flash(document.execCommand("copy") ? "Copied" : "Copy failed"); }
+      catch (e) { flash("Copy failed"); }
+      output.setSelectionRange(0, 0);
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { flash("Copied"); }, fallback);
+    } else fallback();
+  });
+
+  $("clear").addEventListener("click", function () { input.value = ""; sortText(); input.focus(); });
+
+  $("sample").addEventListener("click", function () {
+    input.value = ["pear", "Apple", "banana", "", "10", "9", "apple", "-2.5", "Cherry", "12 apples", "1e2", ""].join("\n");
+    sortText();
+  });
+
+  input.addEventListener("input", sortText);
+  document.querySelectorAll("input[type=radio], select").forEach(function (el) {
+    el.addEventListener("change", sortText);
+  });
+  sortText();
+})();
+</script>
+</body>
+</html>

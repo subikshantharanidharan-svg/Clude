@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Random Team Generator</title><style>:root{--bg:#fff;--fg:#1c1c1c;--mu:#666;--bd:#d4d4d8;--ac:#2563eb;--cd:#f6f6f8}@media(prefers-color-scheme:dark){:root{--bg:#18181b;--fg:#eee;--mu:#a1a1aa;--bd:#3f3f46;--ac:#60a5fa;--cd:#232327}}*{box-sizing:border-box}body{font:15px/1.5 system-ui,sans-serif;max-width:800px;margin:0 auto;padding:1.5rem 1rem 3rem;background:var(--bg);color:var(--fg)}h1{font-size:1.4rem}label{display:block;font-size:.85rem;color:var(--mu);margin:.6rem 0 .2rem}input,select,textarea,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:.4rem .6rem}input,select,textarea{width:100%}button{cursor:pointer}button.p{background:var(--ac);color:#fff;border-color:var(--ac)}.row{display:flex;gap:.6rem;flex-wrap:wrap}.row>*{flex:1;min-width:120px}.card{background:var(--cd);border:1px solid var(--bd);border-radius:8px;padding:1rem;margin:1rem 0}.err{color:#dc2626}.warn{color:#b45309}.mu{color:var(--mu);font-size:.85rem}table{border-collapse:collapse;width:100%}td,th{padding:.3rem;text-align:left;vertical-align:middle}img,canvas{max-width:100%}</style></head><body><h1>Random Team Generator</h1>
+<label>Participants (one per line)</label><textarea id="p" rows="8" placeholder="Alice&#10;Bob&#10;Chandra"></textarea>
+<div class="row" style="align-items:end"><div><label>Number of teams</label><input id="k" type="number" min="1" step="1" value="2"></div><div><button class="p" id="go" type="button">Generate teams</button> <button id="re" type="button" disabled>Reshuffle</button> <button id="cp" type="button" disabled>Copy</button></div></div>
+<p id="msg" class="err"></p><p id="dup" class="warn"></p><div id="out"></div>
+<p class="mu">Blank lines are ignored. Duplicate names are never removed; if you have two people with the same name, add a last initial. Team sizes differ by at most one.</p>
+<script>
+const $=id=>document.getElementById(id);let teams=[];
+function read(){const a=$('p').value.split('\n').map(s=>s.trim()).filter(Boolean),k=+$('k').value;$('msg').textContent='';
+ const seen={};a.forEach(n=>{const x=n.toLowerCase();seen[x]=(seen[x]||[]).concat(n)});
+ const d=Object.values(seen).filter(l=>l.length>1);$('dup').textContent=d.length?'Duplicate names found (kept as separate people): '+d.map(l=>l[0]+' ×'+l.length).join(', '):'';
+ if(!a.length){$('msg').textContent='Enter at least one participant.';return null}
+ if(!Number.isInteger(k)||k<1){$('msg').textContent='Number of teams must be a whole number of at least 1.';return null}
+ if(k>a.length){$('msg').textContent='There are more teams ('+k+') than participants ('+a.length+').';return null}return{a,k}}
+function build(){const r=read();$('re').disabled=$('cp').disabled=!r;if(!r){teams=[];$('out').innerHTML='';return}
+ const a=r.a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+ teams=Array.from({length:r.k},()=>[]);a.forEach((n,i)=>teams[i%r.k].push(n));
+ $('out').innerHTML=teams.map((t,i)=>{const d=document.createElement('div');d.className='card';const h=document.createElement('b');h.textContent='Team '+(i+1)+' ('+t.length+')';const u=document.createElement('ul');t.forEach(n=>{const l=document.createElement('li');l.textContent=n;u.appendChild(l)});d.append(h,u);return d.outerHTML}).join('')}
+$('go').onclick=$('re').onclick=build;
+$('cp').onclick=async()=>{const t=teams.map((x,i)=>'Team '+(i+1)+': '+x.join(', ')).join('\n');
+ try{await navigator.clipboard.writeText(t)}catch(e){const z=document.createElement('textarea');z.value=t;document.body.appendChild(z);z.select();document.execCommand('copy');z.remove()}
+ $('cp').textContent='Copied!';setTimeout(()=>$('cp').textContent='Copy',1200)};
+</script></body></html>

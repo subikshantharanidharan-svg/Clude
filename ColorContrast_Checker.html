@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Color Contrast Checker</title><style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#14202b;--mute:#566574;--line:#cfd7de;--acc:#0b6e8a;--accink:#fff;--bad:#b3261e;--ok:#17703a;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10171d;--panel:#18222b;--ink:#e6edf2;--mute:#9aabb8;--line:#2c3b47;--acc:#5cc3e0;--accink:#07222b;--bad:#ff8a80;--ok:#6fd49a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 56px}
+h1{font-size:1.7rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.1rem;margin:0 0 10px}
+p.lead{color:var(--mute);margin:0 0 20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+label{display:block;font-weight:600;margin-bottom:6px}
+label.inline{display:inline-flex;gap:8px;align-items:center;font-weight:400;margin:0}
+textarea,input[type=text]{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px}
+textarea{min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:.95rem;resize:vertical}
+button{font:inherit;font-weight:600;padding:7px 14px;border-radius:6px;border:1px solid var(--acc);background:var(--acc);color:var(--accink);cursor:pointer}
+button.ghost{background:transparent;color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.err{color:var(--bad);font-weight:600;min-height:1.5em;margin-top:6px}
+.note{color:var(--mute);font-size:.92rem}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.out{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-top:8px}
+.out code{font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.callout{border-left:4px solid var(--acc);padding:10px 14px;background:var(--panel);border-radius:0 8px 8px 0;margin-bottom:16px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+:root{--acc:#1f5fbf}@media(prefers-color-scheme:dark){:root{--acc:#8db9ff}}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:640px){.pair{grid-template-columns:1fr}}
+.field{display:grid;grid-template-columns:48px 1fr;gap:8px}
+.field input[type=color]{width:48px;height:42px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
+.ratio{font-size:2.4rem;font-weight:700;line-height:1.1}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+.pass{color:var(--ok);font-weight:700}.fail{color:var(--bad);font-weight:700}
+#demo{border-radius:8px;padding:20px;border:1px solid var(--line)}
+#demo .big{font-size:24px;margin:0 0 10px;font-weight:400}#demo .small{font-size:16px;margin:0}
+</style></head><body><main><h1>Color Contrast Checker</h1><p class="lead">Check text and background colors against the WCAG 2.x contrast thresholds.</p>
+<section class="panel">
+  <div class="pair">
+    <div><label for="fgt">Text color (opaque)</label><div class="field"><input type="color" id="fgp" aria-label="Pick text color"><input type="text" id="fgt" value="#595959" spellcheck="false" autocomplete="off"></div><div class="err" id="fge" role="alert"></div></div>
+    <div><label for="bgt">Background color (opaque)</label><div class="field"><input type="color" id="bgp" aria-label="Pick background color"><input type="text" id="bgt" value="#FFFFFF" spellcheck="false" autocomplete="off"></div><div class="err" id="bge" role="alert"></div></div>
+  </div>
+  <div class="row"><button class="ghost" id="swap">Swap colors</button><span class="note">Use 3 or 6 digit HEX values.</span></div>
+</section>
+<section class="panel">
+  <div class="ratio" id="ratio" aria-live="polite"></div>
+  <div class="note" id="rnote"></div>
+  <table><thead><tr><th>Level</th><th>Needs</th><th>Result</th></tr></thead><tbody id="rows"></tbody></table>
+  <p class="note">Large text means 24px or bigger, or 18.66px or bigger in bold.</p>
+</section>
+<section class="panel">
+  <label for="sample">Live preview text</label>
+  <input type="text" id="sample" value="The quick brown fox jumps over the lazy dog.">
+  <div id="demo" style="margin-top:12px"><p class="big" id="d1"></p><p class="small" id="d2"></p></div>
+  <p class="note">Top: large text (24px). Bottom: normal text (16px).</p>
+</section>
+<div class="callout"><strong>Contrast is only one part of accessibility.</strong> Passing these checks does not make a page accessible. Also consider keyboard access, visible focus, text alternatives for images, clear structure, not relying on color alone, text resizing, motion, and testing with real assistive technology and real people.</div>
+<p class="note">The ratio uses the WCAG 2.x relative-luminance formula: (L1 + 0.05) / (L2 + 0.05), with L1 the lighter color. Pass or fail uses the exact ratio. The displayed ratio is cut off (not rounded up) at two decimals so it never claims more than the real value, for example 4.499 shows as 4.49:1 and fails AA.</p>
+</main><script>
+const $=s=>document.querySelector(s);
+function copyText(t,btn){
+  const old=btn.textContent;
+  const done=()=>{btn.textContent='Copied';setTimeout(()=>btn.textContent=old,1200)};
+  const fb=()=>{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){btn.textContent='Copy failed'}ta.remove()};
+  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(done,fb);else fb();
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-copy]');if(!b)return;
+  const el=$(b.dataset.copy);const t='value' in el?el.value:el.textContent;
+  if(t)copyText(t,b);
+});
+
+function parseHex(v){
+  const m=v.trim().match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);if(!m)return null;
+  let h=m[1];if(h.length===3)h=[...h].map(c=>c+c).join('');
+  return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));
+}
+const hexOf=rgb=>'#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('');
+const lin=c=>{c/=255;return c<=0.03928?c/12.92:Math.pow((c+0.055)/1.055,2.4)};
+const lum=([r,g,b])=>0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b);
+const el={fg:$('#fgt'),bg:$('#bgt'),fgp:$('#fgp'),bgp:$('#bgp')};
+function update(){
+  const f=parseHex(el.fg.value),b=parseHex(el.bg.value);
+  $('#fge').textContent=f?'':'Enter a valid 3 or 6 digit HEX color, such as #333 or #333333.';
+  $('#bge').textContent=b?'':'Enter a valid 3 or 6 digit HEX color, such as #FFF or #FFFFFF.';
+  if(!f||!b){$('#rnote').textContent='Fix the highlighted color to update the results.';return}
+  el.fgp.value=hexOf(f);el.bgp.value=hexOf(b);
+  const L1=lum(f),L2=lum(b);
+  const ratio=(Math.max(L1,L2)+0.05)/(Math.min(L1,L2)+0.05);
+  $('#ratio').textContent=(Math.floor(ratio*100)/100).toFixed(2)+':1';
+  $('#rnote').textContent='Contrast ratio between text and background (from 1:1 to 21:1).';
+  const tests=[['AA, normal text',4.5],['AAA, normal text',7],['AA, large text',3],['AAA, large text',4.5]];
+  $('#rows').innerHTML=tests.map(([n,t])=>{const ok=ratio>=t;
+    return '<tr><td>'+n+'</td><td>'+t+':1</td><td class="'+(ok?'pass':'fail')+'">'+(ok?'\u2713 Pass':'\u2717 Fail')+'</td></tr>'}).join('');
+  const d=$('#demo');d.style.background=hexOf(b);d.style.color=hexOf(f);
+  const t=$('#sample').value||' ';$('#d1').textContent=t;$('#d2').textContent=t;
+}
+['fg','bg'].forEach(k=>el[k].addEventListener('input',update));
+el.fgp.addEventListener('input',e=>{el.fg.value=e.target.value;update()});
+el.bgp.addEventListener('input',e=>{el.bg.value=e.target.value;update()});
+$('#sample').addEventListener('input',update);
+$('#swap').onclick=()=>{const t=el.fg.value;el.fg.value=el.bg.value;el.bg.value=t;update()};
+update();
+</script></body></html>

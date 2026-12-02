@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Color Converter</title><style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#14202b;--mute:#566574;--line:#cfd7de;--acc:#0b6e8a;--accink:#fff;--bad:#b3261e;--ok:#17703a;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10171d;--panel:#18222b;--ink:#e6edf2;--mute:#9aabb8;--line:#2c3b47;--acc:#5cc3e0;--accink:#07222b;--bad:#ff8a80;--ok:#6fd49a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 56px}
+h1{font-size:1.7rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.1rem;margin:0 0 10px}
+p.lead{color:var(--mute);margin:0 0 20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+label{display:block;font-weight:600;margin-bottom:6px}
+label.inline{display:inline-flex;gap:8px;align-items:center;font-weight:400;margin:0}
+textarea,input[type=text]{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px}
+textarea{min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:.95rem;resize:vertical}
+button{font:inherit;font-weight:600;padding:7px 14px;border-radius:6px;border:1px solid var(--acc);background:var(--acc);color:var(--accink);cursor:pointer}
+button.ghost{background:transparent;color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.err{color:var(--bad);font-weight:600;min-height:1.5em;margin-top:6px}
+.note{color:var(--mute);font-size:.92rem}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.out{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-top:8px}
+.out code{font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.callout{border-left:4px solid var(--acc);padding:10px 14px;background:var(--panel);border-radius:0 8px 8px 0;margin-bottom:16px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+:root{--acc:#a3246f}@media(prefers-color-scheme:dark){:root{--acc:#ff9ad1}}
+.swatch{height:96px;border-radius:8px;border:1px solid var(--line);margin-bottom:14px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:720px){.cols{grid-template-columns:1fr}}
+.pick{width:100%;height:40px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;margin-top:8px}
+</style></head><body><main><h1>Color Converter</h1><p class="lead">Convert between HEX, RGB and HSL. Edit any field and the others update.</p>
+<section class="panel">
+  <div class="swatch" id="sw" role="img" aria-label="Color preview"></div>
+  <div class="cols">
+    <div><label for="hex">HEX (3 or 6 digits)</label><input type="text" id="hex" value="#3A7BD5" autocomplete="off" spellcheck="false">
+      <input type="color" class="pick" id="pick" aria-label="Pick a color"><div class="err" id="eh" role="alert"></div></div>
+    <div><label>RGB (0 to 255)</label><div class="g3">
+      <input type="text" id="r" inputmode="numeric" aria-label="Red, 0 to 255">
+      <input type="text" id="g" inputmode="numeric" aria-label="Green, 0 to 255">
+      <input type="text" id="b" inputmode="numeric" aria-label="Blue, 0 to 255"></div><div class="err" id="er" role="alert"></div></div>
+    <div><label>HSL (° / % / %)</label><div class="g3">
+      <input type="text" id="h" inputmode="decimal" aria-label="Hue, 0 to 360 degrees">
+      <input type="text" id="s" inputmode="decimal" aria-label="Saturation, 0 to 100 percent">
+      <input type="text" id="l" inputmode="decimal" aria-label="Lightness, 0 to 100 percent"></div><div class="err" id="el" role="alert"></div></div>
+  </div>
+</section>
+<section class="panel">
+  <h2>Equivalent values</h2>
+  <div class="out"><code id="oh"></code><button class="ghost" data-copy="#oh">Copy</button></div>
+  <div class="out"><code id="or"></code><button class="ghost" data-copy="#or">Copy</button></div>
+  <div class="out"><code id="ol"></code><button class="ghost" data-copy="#ol">Copy</button></div>
+  <p class="note" id="exact"></p>
+</section>
+<div class="callout"><strong>About rounding.</strong> RGB and HEX hold whole numbers from 0 to 255, while HSL is shown as whole degrees and percentages. Converting between them rounds to the nearest whole number, so a round trip (for example HSL to RGB and back) can shift a value by 1. The exact, unrounded HSL is listed above for reference.</div>
+</main><script>
+const $=s=>document.querySelector(s);
+function copyText(t,btn){
+  const old=btn.textContent;
+  const done=()=>{btn.textContent='Copied';setTimeout(()=>btn.textContent=old,1200)};
+  const fb=()=>{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){btn.textContent='Copy failed'}ta.remove()};
+  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(done,fb);else fb();
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-copy]');if(!b)return;
+  const el=$(b.dataset.copy);const t='value' in el?el.value:el.textContent;
+  if(t)copyText(t,b);
+});
+
+function rgb2hsl(r,g,b){
+  r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;
+  let h=0,s=0;const l=(mx+mn)/2;
+  if(d){s=d/(1-Math.abs(2*l-1));
+    if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;
+    h*=60;if(h<0)h+=360}
+  return[h,s*100,l*100];
+}
+function hsl2rgb(h,s,l){
+  s/=100;l/=100;const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2;
+  const v=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
+  return v.map(t=>Math.round((t+m)*255));
+}
+const F={hex:$('#hex'),r:$('#r'),g:$('#g'),b:$('#b'),h:$('#h'),s:$('#s'),l:$('#l')};
+function show(rgb,skip){
+  const[r,g,b]=rgb;
+  const hex='#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
+  const ex=rgb2hsl(r,g,b),hsl=ex.map(Math.round);
+  if(skip!=='hex')F.hex.value=hex;
+  if(skip!=='rgb'){F.r.value=r;F.g.value=g;F.b.value=b}
+  if(skip!=='hsl'){F.h.value=hsl[0];F.s.value=hsl[1];F.l.value=hsl[2]}
+  $('#oh').textContent=hex;
+  $('#or').textContent='rgb('+r+', '+g+', '+b+')';
+  $('#ol').textContent='hsl('+hsl[0]+', '+hsl[1]+'%, '+hsl[2]+'%)';
+  $('#sw').style.background=hex;$('#pick').value=hex.toLowerCase();
+  $('#exact').textContent='Exact HSL before rounding: '+ex[0].toFixed(2)+'°, '+ex[1].toFixed(2)+'%, '+ex[2].toFixed(2)+'%.';
+}
+function num(el,name,min,max,int){
+  const v=el.value.trim();
+  if(v==='')return{e:name+' is empty.'};
+  if(!/^-?\d+(\.\d+)?$/.test(v))return{e:name+' must be a number.'};
+  const n=+v;
+  if(int&&!Number.isInteger(n))return{e:name+' must be a whole number.'};
+  if(n<min||n>max)return{e:name+' must be between '+min+' and '+max+'.'};
+  return{n};
+}
+function fromHex(){
+  const m=F.hex.value.trim().match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if(!m){$('#eh').textContent='Enter 3 or 6 hex digits, such as #3AF or #33AAFF.';return}
+  $('#eh').textContent='';$('#er').textContent='';$('#el').textContent='';
+  let h=m[1];if(h.length===3)h=[...h].map(c=>c+c).join('');
+  show([0,2,4].map(i=>parseInt(h.slice(i,i+2),16)),'hex');
+}
+function fromRgb(){
+  const a=[num(F.r,'Red',0,255,true),num(F.g,'Green',0,255,true),num(F.b,'Blue',0,255,true)];
+  const bad=a.find(x=>x.e);
+  if(bad){$('#er').textContent=bad.e;return}
+  $('#eh').textContent='';$('#er').textContent='';$('#el').textContent='';
+  show(a.map(x=>x.n),'rgb');
+}
+function fromHsl(){
+  const a=[num(F.h,'Hue',0,360),num(F.s,'Saturation',0,100),num(F.l,'Lightness',0,100)];
+  const bad=a.find(x=>x.e);
+  if(bad){$('#el').textContent=bad.e;return}
+  $('#eh').textContent='';$('#er').textContent='';$('#el').textContent='';
+  show(hsl2rgb(a[0].n,a[1].n,a[2].n),'hsl');
+}
+F.hex.addEventListener('input',fromHex);
+['r','g','b'].forEach(k=>F[k].addEventListener('input',fromRgb));
+['h','s','l'].forEach(k=>F[k].addEventListener('input',fromHsl));
+$('#pick').addEventListener('input',e=>{F.hex.value=e.target.value;fromHex()});
+fromHex();
+</script></body></html>

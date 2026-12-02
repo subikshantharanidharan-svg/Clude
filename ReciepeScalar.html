@@ -1,0 +1,28 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Recipe Scaler</title><style>:root{--bg:#fff;--fg:#1c1c1c;--mu:#666;--bd:#d4d4d8;--ac:#2563eb;--cd:#f6f6f8}@media(prefers-color-scheme:dark){:root{--bg:#18181b;--fg:#eee;--mu:#a1a1aa;--bd:#3f3f46;--ac:#60a5fa;--cd:#232327}}*{box-sizing:border-box}body{font:15px/1.5 system-ui,sans-serif;max-width:800px;margin:0 auto;padding:1.5rem 1rem 3rem;background:var(--bg);color:var(--fg)}h1{font-size:1.4rem}label{display:block;font-size:.85rem;color:var(--mu);margin:.6rem 0 .2rem}input,select,textarea,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:.4rem .6rem}input,select,textarea{width:100%}button{cursor:pointer}button.p{background:var(--ac);color:#fff;border-color:var(--ac)}.row{display:flex;gap:.6rem;flex-wrap:wrap}.row>*{flex:1;min-width:120px}.card{background:var(--cd);border:1px solid var(--bd);border-radius:8px;padding:1rem;margin:1rem 0}.err{color:#dc2626}.warn{color:#b45309}.mu{color:var(--mu);font-size:.85rem}table{border-collapse:collapse;width:100%}td,th{padding:.3rem;text-align:left;vertical-align:middle}img,canvas{max-width:100%}</style></head><body><h1>Recipe Scaler</h1>
+<div class="row"><div><label>Original servings</label><input id="o" type="number" min="0" step="any" value="4"></div><div><label>Desired servings</label><input id="n" type="number" min="0" step="any" value="6"></div></div>
+<table style="margin-top:1rem"><thead><tr><th>Ingredient</th><th style="width:110px">Quantity</th><th style="width:100px">Unit</th><th>Scaled</th><th style="width:40px"></th></tr></thead><tbody id="rows"></tbody></table>
+<p><button id="add" type="button">+ Add ingredient</button></p>
+<p id="msg" class="err"></p>
+<p class="mu">Quantities can be decimals (1.5), fractions (1/2) or mixed numbers (1 1/2). Anything else, such as “to taste”, is left unchanged. Units are never converted, and volume is never converted to weight. Seasoning and baking ingredients may not scale linearly in practice.</p>
+<script>
+const $=id=>document.getElementById(id);
+function parse(s){s=s.trim();let m;
+ if(m=s.match(/^(\d+)\s+(\d+)\s*\/\s*(\d+)$/))return +m[3]?+m[1]+m[2]/m[3]:NaN;
+ if(m=s.match(/^(\d+)\s*\/\s*(\d+)$/))return +m[2]?m[1]/m[2]:NaN;
+ if(/^(\d+\.?\d*|\.\d+)$/.test(s))return parseFloat(s);return null}
+function fmt(v){let t=+v.toFixed(3)+'',w=Math.floor(v),f=v-w;
+ if(f>0.001)for(const d of [2,3,4,8]){const k=Math.round(f*d);if(k>0&&k<d&&Math.abs(f-k/d)<0.01){t+=' (≈ '+(w?w+' ':'')+k+'/'+d+')';break}}return t}
+function row(a='',q='',u=''){const tr=document.createElement('tr');
+ tr.innerHTML='<td><input class="a" value="'+a+'"></td><td><input class="q" value="'+q+'"></td><td><input class="u" value="'+u+'"></td><td class="r"></td><td><button type="button" title="Remove">×</button></td>';
+ tr.querySelector('button').onclick=()=>{tr.remove()};$('rows').appendChild(tr)}
+[['Flour','2 1/2','cups'],['Sugar','1/2','cup'],['Eggs','3',''],['Butter','1.5','tbsp'],['Salt','to taste','']].forEach(r=>row(...r));
+$('add').onclick=()=>row();
+function calc(){const o=parseFloat($('o').value),n=parseFloat($('n').value);const ok=o>0&&n>0;
+ $('msg').textContent=ok?'':'Original and desired servings must both be greater than 0.';const ratio=ok?n/o:null;
+ document.querySelectorAll('#rows tr').forEach(tr=>{const q=tr.querySelector('.q').value,u=tr.querySelector('.u').value,c=tr.querySelector('.r');
+  const p=parse(q);if(!q.trim()){c.textContent='';return}
+  if(p===null)c.textContent=q+' '+u+' (unchanged)';
+  else if(Number.isNaN(p))c.textContent='Invalid fraction';
+  else c.textContent=ratio?fmt(p*ratio)+' '+u:'—'})}
+document.addEventListener('input',calc);document.addEventListener('click',()=>setTimeout(calc));calc();
+</script></body></html>

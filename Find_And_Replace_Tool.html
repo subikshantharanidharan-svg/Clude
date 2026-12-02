@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find and Replace Tool</title>
+<style>
+  :root {
+    --bg: #f1efe9;
+    --panel: #fcfbf8;
+    --ink: #2a2433;
+    --muted: #6a6275;
+    --line: #d4cfc4;
+    --accent: #5b3fa0;
+    --accent-ink: #ffffff;
+    --mark: #f6d365;
+    --ok: #1f6b45;
+    --warn: #8a4b0f;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17141d;
+      --panel: #1f1b28;
+      --ink: #ebe7f2;
+      --muted: #a69fb4;
+      --line: #383248;
+      --accent: #b9a2f5;
+      --accent-ink: #1a1226;
+      --mark: #e0a526;
+      --ok: #7fd1a3;
+      --warn: #f0b36a;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .lede { margin: 0 0 24px; color: var(--muted); max-width: 62ch; }
+
+  .field { margin-bottom: 16px; }
+  .field > label { display: block; font-weight: 600; font-size: 0.92rem; margin-bottom: 6px; }
+  textarea {
+    width: 100%; resize: vertical;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.9rem; line-height: 1.5;
+    color: var(--ink); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+  }
+  #source, #result { height: 220px; white-space: pre; overflow: auto; }
+  #search, #replace { height: 60px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 700px) { .pair { grid-template-columns: 1fr; } }
+
+  .options {
+    display: flex; flex-wrap: wrap; gap: 16px 36px;
+    padding: 14px 18px; margin-bottom: 16px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  legend { font-weight: 600; font-size: 0.9rem; padding: 0; margin-bottom: 6px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .opts label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.95rem; }
+  input[type="radio"] { accent-color: var(--accent); }
+
+  textarea:focus-visible, button:focus-visible, input:focus-visible {
+    outline: 3px solid var(--mark); outline-offset: 2px;
+  }
+  button {
+    font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+    border-radius: 6px; border: 1px solid var(--accent); padding: 6px 14px;
+  }
+  .primary { background: var(--accent); color: var(--accent-ink); }
+  .primary:hover { filter: brightness(1.08); }
+  .ghost { background: transparent; color: var(--accent); }
+  .ghost:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+  .result-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+  .result-head h2 { font-size: 1rem; margin: 0; }
+  .actions { display: flex; gap: 8px; }
+  .count { font-size: 1.05rem; font-weight: 600; margin: 0 0 12px; min-height: 1.6em; }
+  .count.ok { color: var(--ok); }
+  .count.none { color: var(--warn); }
+  .count.idle { color: var(--muted); font-weight: 400; }
+
+  .note { margin-top: 24px; color: var(--muted); font-size: 0.9rem; max-width: 70ch; }
+  .note code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Find and Replace</h1>
+  <p class="lede">Paste your text, say what to find and what to put in its place. The result updates as you type, and nothing leaves your browser.</p>
+
+  <div class="field">
+    <label for="source">Source text</label>
+    <textarea id="source" spellcheck="false" placeholder="Paste or type the text to search through."></textarea>
+  </div>
+
+  <div class="pair">
+    <div class="field">
+      <label for="search">Search term</label>
+      <textarea id="search" spellcheck="false" placeholder="Text to find"></textarea>
+    </div>
+    <div class="field">
+      <label for="replace">Replacement text</label>
+      <textarea id="replace" spellcheck="false" placeholder="Text to put in its place (leave empty to delete matches)"></textarea>
+    </div>
+  </div>
+
+  <section class="options" aria-label="Matching options">
+    <fieldset>
+      <legend>Letter case</legend>
+      <div class="opts">
+        <label><input type="radio" name="case" value="insensitive" checked> Case-insensitive</label>
+        <label><input type="radio" name="case" value="sensitive"> Case-sensitive</label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Replace</legend>
+      <div class="opts">
+        <label><input type="radio" name="scope" value="all" checked> All matches</label>
+        <label><input type="radio" name="scope" value="first"> First match only</label>
+      </div>
+    </fieldset>
+  </section>
+
+  <div class="result-head">
+    <h2><label for="result">Resulting text</label></h2>
+    <div class="actions">
+      <button type="button" class="ghost" id="useResult">Use result as source</button>
+      <button type="button" class="primary" id="copy">Copy result</button>
+    </div>
+  </div>
+  <p class="count idle" id="count" role="status" aria-live="polite"></p>
+  <textarea id="result" readonly spellcheck="false" placeholder="The text after replacement appears here."></textarea>
+
+  <p class="note">The search term is always matched literally. Characters such as <code>.</code> <code>*</code> <code>(</code> <code>[</code> <code>$</code> have no special meaning, and the replacement is inserted exactly as typed, so <code>$1</code> or <code>$&amp;</code> stay as plain text. Matches are found left to right and never overlap, so searching “aa” in “aaaa” finds 2 matches.</p>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var source = $("source"), search = $("search"), replace = $("replace");
+  var result = $("result"), countEl = $("count");
+
+  function val(name) {
+    return document.querySelector('input[name="' + name + '"]:checked').value;
+  }
+
+  // Escape every regex metacharacter so the term is matched as plain text.
+  function escapeLiteral(s) {
+    return s.replace(/[.*+?^${}()|[\]\\\/-]/g, "\\$&");
+  }
+
+  function setCount(text, cls) {
+    countEl.textContent = text;
+    countEl.className = "count " + cls;
+  }
+
+  function plural(n, word) { return n + " " + word + (n === 1 ? "" : "es"); }
+
+  function run() {
+    var src = source.value, term = search.value, rep = replace.value;
+    var flags = val("case") === "sensitive" ? "g" : "gi";
+
+    if (term === "") {
+      result.value = src;
+      setCount("Enter a search term to see matches.", "idle");
+      return;
+    }
+
+    var re = new RegExp(escapeLiteral(term), flags);
+    var total = 0;
+    var m;
+    while ((m = re.exec(src)) !== null) { total++; if (m[0] === "") re.lastIndex++; }
+
+    if (total === 0) {
+      result.value = src;
+      setCount("No matches found. Nothing was replaced.", "none");
+      return;
+    }
+
+    var replaced = val("scope") === "first" ? 1 : total;
+    var done = 0;
+    var re2 = new RegExp(escapeLiteral(term), flags);
+    // A replacer function inserts the text literally (no $-pattern handling).
+    result.value = src.replace(re2, function (match) {
+      if (done < replaced) { done++; return rep; }
+      return match;
+    });
+
+    var msg = "Replaced " + replaced + (replaced === 1 ? " match" : " matches");
+    if (replaced < total) msg += " of " + total + " found";
+    setCount(msg + ".", "ok");
+  }
+
+  function flash(btn, msg, old) {
+    btn.textContent = msg;
+    setTimeout(function () { btn.textContent = old; }, 1600);
+  }
+
+  $("copy").addEventListener("click", function () {
+    var btn = this, text = result.value;
+    if (!text) { flash(btn, "Nothing to copy", "Copy result"); return; }
+    function fallback() {
+      result.focus(); result.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      result.setSelectionRange(0, 0);
+      flash(btn, ok ? "Copied" : "Copy failed", "Copy result");
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(
+        function () { flash(btn, "Copied", "Copy result"); }, fallback);
+    } else fallback();
+  });
+
+  $("useResult").addEventListener("click", function () {
+    source.value = result.value;
+    run();
+  });
+
+  [source, search, replace].forEach(function (el) { el.addEventListener("input", run); });
+  document.querySelectorAll("input[type=radio]").forEach(function (el) {
+    el.addEventListener("change", run);
+  });
+  run();
+})();
+</script>
+</body>
+</html>

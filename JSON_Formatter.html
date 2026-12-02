@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JSON Formatter</title>
+<style>
+  :root {
+    --bg: #f0f0ed;
+    --panel: #fbfbf9;
+    --ink: #22252b;
+    --muted: #666b74;
+    --line: #d3d3cc;
+    --accent: #a8431f;
+    --accent-ink: #fff;
+    --ok-bg: #dcf1e2; --ok-ink: #14653a;
+    --err-bg: #f8dfdc; --err-ink: #9c2a1f;
+    --mark: #f6d365;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17181b; --panel: #202226; --ink: #e8e9ec; --muted: #9ca0a8;
+      --line: #383b42; --accent: #f08a5d; --accent-ink: #231008;
+      --ok-bg: #17382a; --ok-ink: #7fd8a1;
+      --err-bg: #44201d; --err-ink: #f19a90;
+      --mark: #e0a526;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif; line-height: 1.5; }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .lede { margin: 0 0 22px; color: var(--muted); max-width: 64ch; }
+  label.l { display: block; font-weight: 600; font-size: 0.92rem; margin-bottom: 6px; }
+  textarea {
+    width: 100%; height: 280px; resize: vertical; white-space: pre; overflow: auto;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.88rem; line-height: 1.5;
+    color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px;
+  }
+  textarea:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0; }
+  .indent { display: inline-flex; align-items: center; gap: 14px; margin-left: auto; font-size: 0.93rem; }
+  .indent span { font-weight: 600; }
+  .indent label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  input[type=radio] { accent-color: var(--accent); }
+  button { font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer; border-radius: 6px;
+    border: 1px solid var(--accent); background: transparent; color: var(--accent); padding: 7px 16px; }
+  button:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  button.primary { background: var(--accent); color: var(--accent-ink); }
+  button.primary:hover { filter: brightness(1.08); }
+  .status { border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; display: none; }
+  .status.show { display: block; }
+  .status.ok { background: var(--ok-bg); color: var(--ok-ink); }
+  .status.err { background: var(--err-bg); color: var(--err-ink); }
+  .status strong { display: block; margin-bottom: 2px; }
+  .status .detail { overflow-wrap: anywhere; }
+  .status pre {
+    margin: 10px 0 0; padding: 8px 10px; overflow-x: auto; border-radius: 6px;
+    background: color-mix(in srgb, var(--panel) 60%, transparent);
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; line-height: 1.4;
+  }
+  .outhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .outhead label { margin: 0; }
+  .note { margin-top: 18px; color: var(--muted); font-size: 0.88rem; max-width: 76ch; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>JSON Formatter</h1>
+  <p class="lede">Paste JSON to check it, pretty-print it or minify it. The text is only parsed as data, never run as code, and nothing leaves your browser.</p>
+
+  <label class="l" for="in">JSON input</label>
+  <textarea id="in" spellcheck="false" placeholder='{"name": "Ada", "tags": ["math", "code"]}'></textarea>
+
+  <div class="bar">
+    <button type="button" id="validate">Validate</button>
+    <button type="button" id="pretty" class="primary">Pretty-print</button>
+    <button type="button" id="minify">Minify</button>
+    <button type="button" id="sample">Load sample</button>
+    <div class="indent" role="radiogroup" aria-label="Indentation">
+      <span>Indent</span>
+      <label><input type="radio" name="indent" value="2" checked> 2 spaces</label>
+      <label><input type="radio" name="indent" value="4"> 4 spaces</label>
+    </div>
+  </div>
+
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+
+  <div class="outhead">
+    <label class="l" for="out">Result</label>
+    <button type="button" id="copy">Copy result</button>
+  </div>
+  <textarea id="out" readonly spellcheck="false" placeholder="Formatted or minified JSON appears here."></textarea>
+
+  <p class="note">If a JSON object repeats a key, the parser keeps the last value without warning. Numbers beyond JavaScript’s safe integer range may lose precision when reformatted. Error positions depend on your browser, and some browsers report only the message.</p>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var input = $("in"), out = $("out"), box = $("status");
+
+  function indentSize() { return Number(document.querySelector('input[name="indent"]:checked').value); }
+
+  function lineCol(text, pos) {
+    var before = text.slice(0, pos), line = before.split("\n").length;
+    return { line: line, col: pos - before.lastIndexOf("\n") };
+  }
+
+  function describe(v) {
+    if (Array.isArray(v)) return "an array with " + v.length + (v.length === 1 ? " item" : " items");
+    if (v === null) return "null";
+    if (typeof v === "object") { var n = Object.keys(v).length; return "an object with " + n + (n === 1 ? " key" : " keys"); }
+    return "a " + typeof v + " value";
+  }
+
+  function show(kind, title, detail, pre) {
+    box.className = "status show " + kind;
+    box.textContent = "";
+    var s = document.createElement("strong"); s.textContent = title; box.appendChild(s);
+    if (detail) { var d = document.createElement("div"); d.className = "detail"; d.textContent = detail; box.appendChild(d); }
+    if (pre) { var p = document.createElement("pre"); p.textContent = pre; box.appendChild(p); }
+  }
+
+  // Returns {ok, value} or reports the error and returns {ok:false}.
+  function parse(focusError) {
+    var text = input.value;
+    if (!text.trim()) { out.value = ""; show("err", "Nothing to check", "Paste some JSON into the input box first."); return { ok: false }; }
+    try {
+      return { ok: true, value: JSON.parse(text) }; // data parsing only, never eval
+    } catch (e) {
+      out.value = "";
+      var msg = String(e.message || e), pos = null, line = null, col = null, m;
+      if ((m = msg.match(/line (\d+) column (\d+)/i))) { line = +m[1]; col = +m[2]; }
+      if ((m = msg.match(/position (\d+)/i))) { pos = +m[1]; }
+      if (pos === null && line !== null) {
+        var lines = text.split("\n"); pos = 0;
+        for (var i = 0; i < line - 1 && i < lines.length; i++) pos += lines[i].length + 1;
+        pos += col - 1;
+      }
+      var where = "", snippet = "";
+      if (pos !== null && pos <= text.length) {
+        var lc = lineCol(text, pos);
+        where = "Error at line " + lc.line + ", column " + lc.col + " (character position " + pos + "). ";
+        var ls = text.lastIndexOf("\n", pos - 1) + 1, le = text.indexOf("\n", pos);
+        if (le === -1) le = text.length;
+        var from = Math.max(ls, pos - 50), to = Math.min(le, pos + 50);
+        var lineText = text.slice(from, to).replace(/\t/g, " ");
+        snippet = (from > ls ? "\u2026" : "") + lineText + (to < le ? "\u2026" : "") + "\n" +
+          new Array(pos - from + (from > ls ? 1 : 0) + 1).join(" ") + "^";
+        if (focusError) { input.focus(); input.setSelectionRange(pos, Math.min(pos + 1, text.length)); }
+      } else {
+        where = "This browser did not report where the error is. ";
+      }
+      show("err", "Invalid JSON", where + "Parser message: " + msg, snippet);
+      return { ok: false };
+    }
+  }
+
+  $("validate").addEventListener("click", function () {
+    var r = parse(true);
+    if (r.ok) { out.value = ""; show("ok", "Valid JSON", "The input is " + describe(r.value) + "."); }
+  });
+  $("pretty").addEventListener("click", function () {
+    var r = parse(true);
+    if (r.ok) { out.value = JSON.stringify(r.value, null, indentSize()); show("ok", "Valid JSON", "Pretty-printed with " + indentSize() + "-space indentation."); }
+  });
+  $("minify").addEventListener("click", function () {
+    var r = parse(true);
+    if (r.ok) {
+      out.value = JSON.stringify(r.value);
+      var saved = input.value.length - out.value.length;
+      show("ok", "Valid JSON", saved > 0 ? "Minified. " + saved + " characters removed." : "Minified.");
+    }
+  });
+  $("sample").addEventListener("click", function () {
+    input.value = '{"name":"Ada Lovelace","born":1815,"fields":["mathematics","computing"],"notes":{"verified":true,"spouse":null}}';
+    box.className = "status"; out.value = "";
+  });
+  $("copy").addEventListener("click", function () {
+    var btn = this, t = out.value;
+    function flash(m) { btn.textContent = m; setTimeout(function () { btn.textContent = "Copy result"; }, 1500); }
+    if (!t) { flash("Nothing to copy"); return; }
+    function fallback() {
+      out.focus(); out.select();
+      var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+      out.setSelectionRange(0, 0); flash(ok ? "Copied" : "Copy failed");
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(t).then(function () { flash("Copied"); }, fallback);
+    } else fallback();
+  });
+})();
+</script>
+</body>
+</html>

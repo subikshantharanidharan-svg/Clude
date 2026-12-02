@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Target score calculator</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f6f7f9;
+    --card: #ffffff;
+    --ink: #17243a;
+    --muted: #5a687c;
+    --line: #d8dde5;
+    --ok: #0b7a6b;
+    --ok-bg: #e5f4f1;
+    --need: #2f5d9e;
+    --need-bg: #e8eff9;
+    --bad: #a3263f;
+    --bad-bg: #fbeaed;
+    --font: "Avenir Next", "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 var(--font); }
+  main { max-width: 900px; margin: 0 auto; padding: 32px 16px 56px; }
+  h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .lede { margin: 0 0 24px; color: var(--muted); max-width: 62ch; }
+  .layout { display: grid; grid-template-columns: 320px 1fr; gap: 20px; align-items: start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+
+  .field { margin-bottom: 18px; }
+  .field:last-child { margin-bottom: 0; }
+  label { display: block; font-weight: 600; margin-bottom: 4px; }
+  .hint { display: block; font-size: .85rem; color: var(--muted); margin-top: 4px; }
+  .input-wrap { position: relative; }
+  .input-wrap span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  input { width: 100%; font: inherit; font-variant-numeric: tabular-nums; color: var(--ink); background: #fff; border: 1px solid #b9c1cd; border-radius: 6px; padding: 8px 32px 8px 10px; min-height: 42px; }
+  input[aria-invalid="true"] { border-color: var(--bad); background: #fff8f9; }
+  input:focus-visible { outline: 3px solid #2f6fd0; outline-offset: 1px; }
+  input:disabled { background: #eef0f4; color: var(--muted); }
+
+  .status { border-left: 6px solid var(--line); }
+  .status.secured { border-left-color: var(--ok); }
+  .status.needed { border-left-color: var(--need); }
+  .status.impossible, .status.error { border-left-color: var(--bad); }
+  .tag { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: .85rem; font-weight: 600; background: #eef0f4; color: var(--muted); }
+  .secured .tag { background: var(--ok-bg); color: var(--ok); }
+  .needed .tag { background: var(--need-bg); color: var(--need); }
+  .impossible .tag, .error .tag { background: var(--bad-bg); color: var(--bad); }
+  .big { font-size: 3.25rem; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; margin: 10px 0 2px; }
+  .big.words { font-size: 2rem; }
+  .sub { color: var(--muted); margin: 0 0 14px; }
+  .explain { margin: 0 0 14px; max-width: 62ch; }
+
+  .scale { margin: 16px 0 6px; }
+  .track { position: relative; height: 18px; border-radius: 9px; background: #e6e9ef; overflow: hidden; }
+  .fill { position: absolute; inset: 0 auto 0 0; background: var(--need); border-radius: 9px 0 0 9px; }
+  .secured .fill { background: var(--ok); }
+  .impossible .fill { background: var(--bad); border-radius: 9px; }
+  .ticks { display: flex; justify-content: space-between; font-size: .8rem; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+  .steps { margin: 16px 0 0; padding: 12px 14px; background: var(--paper); border-radius: 8px; list-style: none; display: grid; gap: 6px; font-variant-numeric: tabular-nums; font-size: .95rem; }
+  .steps b { font-weight: 650; }
+  .errs { margin: 0; padding-left: 20px; }
+  .errs li { margin-bottom: 4px; }
+
+  @media (max-width: 720px) { .layout { grid-template-columns: 1fr; } .big { font-size: 2.75rem; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Target score calculator</h1>
+  <p class="lede">Find the score you need on the final exam to finish the course with the overall grade you want.</p>
+
+  <div class="layout">
+    <section class="card" aria-label="Your numbers">
+      <div class="field">
+        <label for="avg">Current average</label>
+        <div class="input-wrap"><input id="avg" type="number" inputmode="decimal" step="any" min="0" max="100" value="78"><span>%</span></div>
+        <span class="hint">Your average across all completed coursework.</span>
+      </div>
+      <div class="field">
+        <label for="weight">Final exam weight</label>
+        <div class="input-wrap"><input id="weight" type="number" inputmode="decimal" step="any" min="0" max="100" value="30"><span>%</span></div>
+        <span class="hint">Enter 0 if the exam doesn’t count, or 100 if it’s the whole grade.</span>
+      </div>
+      <div class="field">
+        <label for="target">Desired overall grade</label>
+        <div class="input-wrap"><input id="target" type="number" inputmode="decimal" step="any" min="0" max="100" value="80"><span>%</span></div>
+        <span class="hint">The final course grade you’re aiming for.</span>
+      </div>
+    </section>
+
+    <section class="card status" id="result" aria-live="polite" aria-label="Result"></section>
+  </div>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var avgEl = $('avg'), wEl = $('weight'), tEl = $('target'), out = $('result');
+
+  function num(s) { return String(s).trim() === '' ? NaN : Number(s); }
+  function inRange(n) { return !isNaN(n) && n >= 0 && n <= 100; }
+  function fmt(n, d) { return String(Number(n.toFixed(d === undefined ? 2 : d))); }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function show(kind, tagText, big, bigIsWords, sub, paras, fillPct, steps) {
+    out.className = 'card status ' + kind;
+    out.innerHTML = '';
+    out.appendChild(el('span', 'tag', tagText));
+    if (big) out.appendChild(el('div', 'big' + (bigIsWords ? ' words' : ''), big));
+    if (sub) out.appendChild(el('p', 'sub', sub));
+    paras.forEach(function (p) { out.appendChild(el('p', 'explain', p)); });
+    if (fillPct !== null) {
+      var sc = el('div', 'scale');
+      var track = el('div', 'track');
+      track.setAttribute('role', 'img');
+      track.setAttribute('aria-label', 'Required exam score on a scale from 0 to 100 percent');
+      var fill = el('div', 'fill');
+      fill.style.width = fillPct + '%';
+      track.appendChild(fill);
+      sc.appendChild(track);
+      var ticks = el('div', 'ticks');
+      ['0%', '25%', '50%', '75%', '100%'].forEach(function (t) { ticks.appendChild(el('span', '', t)); });
+      sc.appendChild(ticks);
+      out.appendChild(sc);
+    }
+    if (steps && steps.length) {
+      var ul = el('ul', 'steps');
+      steps.forEach(function (s) { ul.appendChild(el('li', '', s)); });
+      out.appendChild(ul);
+    }
+  }
+
+  function update() {
+    var a = num(avgEl.value), wPct = num(wEl.value), t = num(tEl.value);
+    var wOk = inRange(wPct), tOk = inRange(t);
+    var wholeExam = wOk && wPct === 100;
+    var aOk = inRange(a);
+
+    // The coursework average isn't used when the exam is worth 100%.
+    avgEl.disabled = false;
+    avgEl.setAttribute('aria-invalid', (aOk || wholeExam) ? 'false' : 'true');
+    wEl.setAttribute('aria-invalid', wOk ? 'false' : 'true');
+    tEl.setAttribute('aria-invalid', tOk ? 'false' : 'true');
+
+    var errors = [];
+    if (!wOk) errors.push('Enter the final exam weight as a number from 0 to 100.');
+    if (!tOk) errors.push('Enter your desired overall grade as a number from 0 to 100.');
+    if (!aOk && !wholeExam) errors.push('Enter your current average as a number from 0 to 100.');
+    if (errors.length) {
+      out.className = 'card status error';
+      out.innerHTML = '';
+      out.appendChild(el('span', 'tag', 'Check your numbers'));
+      var ul = el('ul', 'errs');
+      ul.style.marginTop = '12px';
+      errors.forEach(function (e) { ul.appendChild(el('li', '', e)); });
+      out.appendChild(ul);
+      return;
+    }
+
+    var w = wPct / 100, cw = 1 - w;
+    var cwPoints = aOk ? a * cw : 0;      // points the coursework already contributes
+    var T = fmt(t, 2) + '%';
+
+    // Exam counts for nothing: the overall grade is just the current average.
+    if (wPct === 0) {
+      if (a >= t) {
+        show('secured', 'Target secured', 'Already secured', true,
+          'Your overall grade is ' + fmt(a) + '%.',
+          ['The final exam counts for 0%, so your overall grade is your current average. ' + fmt(a) + '% already meets your ' + T + ' target, whatever you score on the exam.'],
+          null);
+      } else {
+        show('impossible', 'Not reachable through the exam', 'No exam score works', true,
+          'Your overall grade stays at ' + fmt(a) + '%.',
+          ['The final exam counts for 0%, so it can’t change your grade. Your current average is ' + fmt(t - a) + ' points below your ' + T + ' target, and nothing you score on the exam will close that gap.'],
+          null);
+      }
+      return;
+    }
+
+    var r = (t - cwPoints) / w;
+    r = Math.round(r * 1e9) / 1e9;
+    var wText = fmt(wPct) + '%';
+
+    // Secured: even a 0% exam still reaches the target.
+    if (r <= 0) {
+      var floor = cwPoints;
+      var paras = wholeExam
+        ? ['Your target is 0%, so any exam score meets it. The exam is the whole grade, and your coursework average isn’t used.']
+        : ['Even if you scored 0% on the final exam, your overall grade would be ' + fmt(floor) + '%, which already meets your ' + T + ' target. Any exam score keeps you at or above it.'];
+      show('secured', 'Target secured', 'Already secured', true,
+        wholeExam ? 'Any exam score works.' : 'Your lowest possible overall grade is ' + fmt(floor) + '%.',
+        paras, 0, wholeExam ? null : [
+          'Coursework: <avg> × <rest> = <pts> points'.replace('<avg>', fmt(a) + '%').replace('<rest>', fmt(cw * 100) + '%').replace('<pts>', fmt(cwPoints)),
+          'Target: ' + fmt(t) + ' points. Coursework alone is already at or above it.'
+        ]);
+      return;
+    }
+
+    // Needs more than a perfect exam.
+    if (r > 100) {
+      var best = cwPoints + w * 100;
+      var paras2 = wholeExam
+        ? ['The exam is the whole grade, so you’d need ' + fmt(r) + '% on it. That can’t be done.']
+        : ['Even a perfect 100% on the final exam would give you an overall grade of ' + fmt(best) + '%, which is ' + fmt(t - best) + ' points short of your ' + T + ' target. You’d need ' + fmt(r) + '% on the exam, which is more than the exam can give.'];
+      show('impossible', 'Target out of reach', fmt(r) + '%', false,
+        'Required exam score. The highest possible is 100%.',
+        paras2.concat(wholeExam ? [] : ['The highest overall grade still available is ' + fmt(best) + '%. Consider a target at or below that.']),
+        100, wholeExam ? null : [
+          'Coursework: ' + fmt(a) + '% × ' + fmt(cw * 100) + '% = ' + fmt(cwPoints) + ' points',
+          'Best case: ' + fmt(cwPoints) + ' + (100% × ' + wText + ') = ' + fmt(best) + ' points'
+        ]);
+      return;
+    }
+
+    // Achievable.
+    var perfect = Math.abs(r - 100) < 1e-9;
+    var parasN = [];
+    if (wholeExam) {
+      parasN.push('The final exam is the whole grade, so your coursework average isn’t used. You need your target score on the exam: ' + fmt(r) + '%.');
+    } else if (perfect) {
+      parasN.push('You need a perfect score on the final exam. Any mistake leaves you just under your ' + T + ' target.');
+    } else {
+      parasN.push('You need at least ' + fmt(r) + '% on the final exam, which counts for ' + wText + ' of the course, to finish with ' + T + '.');
+    }
+    show('needed', 'Exam score needed', fmt(r) + '%', false,
+      'Required score on the final exam.', parasN, r,
+      wholeExam ? null : [
+        'Coursework: ' + fmt(a) + '% × ' + fmt(cw * 100) + '% = ' + fmt(cwPoints) + ' points',
+        'Points still needed: ' + fmt(t) + ' − ' + fmt(cwPoints) + ' = ' + fmt(t - cwPoints),
+        'Exam score: ' + fmt(t - cwPoints) + ' ÷ ' + wText + ' = ' + fmt(r) + '%'
+      ]);
+  }
+
+  [avgEl, wEl, tEl].forEach(function (e) { e.addEventListener('input', update); });
+  update();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Markdown Previewer</title><style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#14202b;--mute:#566574;--line:#cfd7de;--acc:#0b6e8a;--accink:#fff;--bad:#b3261e;--ok:#17703a;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10171d;--panel:#18222b;--ink:#e6edf2;--mute:#9aabb8;--line:#2c3b47;--acc:#5cc3e0;--accink:#07222b;--bad:#ff8a80;--ok:#6fd49a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 56px}
+h1{font-size:1.7rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.1rem;margin:0 0 10px}
+p.lead{color:var(--mute);margin:0 0 20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+label{display:block;font-weight:600;margin-bottom:6px}
+label.inline{display:inline-flex;gap:8px;align-items:center;font-weight:400;margin:0}
+textarea,input[type=text]{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px}
+textarea{min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:.95rem;resize:vertical}
+button{font:inherit;font-weight:600;padding:7px 14px;border-radius:6px;border:1px solid var(--acc);background:var(--acc);color:var(--accink);cursor:pointer}
+button.ghost{background:transparent;color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.err{color:var(--bad);font-weight:600;min-height:1.5em;margin-top:6px}
+.note{color:var(--mute);font-size:.92rem}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.out{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-top:8px}
+.out code{font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.callout{border-left:4px solid var(--acc);padding:10px 14px;background:var(--panel);border-radius:0 8px 8px 0;margin-bottom:16px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+:root{--acc:#0b6e8a}@media(prefers-color-scheme:dark){:root{--acc:#5cc3e0}}main{max-width:1120px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+#src{min-height:440px}
+#prev{min-height:440px;overflow-wrap:anywhere}
+#prev h1,#prev h2,#prev h3,#prev h4{line-height:1.25;margin:1.1em 0 .4em}
+#prev h1{font-size:1.6rem;border-bottom:1px solid var(--line);padding-bottom:.2em}
+#prev h2{font-size:1.3rem}#prev h3{font-size:1.1rem}
+#prev>:first-child{margin-top:0}
+#prev p,#prev ul,#prev ol,#prev blockquote,#prev pre{margin:.7em 0}
+#prev code{font-family:ui-monospace,Consolas,monospace;background:var(--bg);padding:.1em .35em;border-radius:4px;font-size:.9em}
+#prev pre{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px;overflow-x:auto}
+#prev pre code{padding:0;background:none}
+#prev blockquote{border-left:4px solid var(--acc);margin-left:0;padding:.1em 1em;color:var(--mute)}
+#prev a{color:var(--acc)}
+#prev img{max-width:100%}
+#prev hr{border:0;border-top:1px solid var(--line)}
+.blocked{border-bottom:1px dashed var(--bad);color:var(--mute)}
+.empty{color:var(--mute)}</style></head><body><main><h1>Markdown Previewer</h1><p class="lead">Write Markdown on the left and see the result on the right as you type.</p>
+<div class="callout"><strong>Safe by design.</strong> Raw HTML is never run: it is shown as plain text. Links may only use http, https, mailto or #. Remote images stay off unless you turn them on.</div>
+<div class="row" style="margin:0 0 12px">
+  <button id="ex">Load example</button>
+  <button id="clr" class="ghost">Clear</button>
+  <label class="inline"><input type="checkbox" id="img"> Allow remote images (https only)</label>
+</div>
+<div class="grid">
+  <div class="panel"><label for="src">Markdown</label><textarea id="src" spellcheck="false"></textarea></div>
+  <div class="panel"><h2>Preview</h2><div id="prev" aria-live="polite"></div></div>
+</div>
+<p class="note">Supported: headings (# to ######), bold, italic, strikethrough, inline code, fenced code blocks, links, images, block quotes, bulleted and numbered lists (nestable), and horizontal rules.</p>
+</main><script>
+const $=s=>document.querySelector(s);
+function copyText(t,btn){
+  const old=btn.textContent;
+  const done=()=>{btn.textContent='Copied';setTimeout(()=>btn.textContent=old,1200)};
+  const fb=()=>{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){btn.textContent='Copy failed'}ta.remove()};
+  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(done,fb);else fb();
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-copy]');if(!b)return;
+  const el=$(b.dataset.copy);const t='value' in el?el.value:el.textContent;
+  if(t)copyText(t,b);
+});
+
+const ALLOWED=['http:','https:','mailto:'];
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const unesc=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&');
+function safeUrl(u,isImg){
+  u=unesc(u).replace(/[\u0000-\u0020\u007f-\u009f]/g,'');
+  if(!u)return null;
+  if(!isImg&&u[0]==='#')return u;
+  try{const p=new URL(u);
+    if(isImg)return p.protocol==='https:'?p.href:null;
+    return ALLOWED.includes(p.protocol)?p.href:null;
+  }catch(e){return null}
+}
+const emph=s=>s
+  .replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g,'<strong>$1</strong>')
+  .replace(/(^|[^\w])__(?=\S)([\s\S]*?\S)__(?!\w)/g,'$1<strong>$2</strong>')
+  .replace(/~~(?=\S)([\s\S]*?\S)~~/g,'<del>$1</del>')
+  .replace(/\*(?=\S)([^*]*?\S)\*/g,'<em>$1</em>')
+  .replace(/(^|[^\w])_(?=\S)([^_]*?\S)_(?!\w)/g,'$1<em>$2</em>');
+function inline(src,allowImg){
+  const store=[];const hold=h=>{store.push(h);return '\u0000'+(store.length-1)+'\u0000'};
+  let s=src.replace(/\u0000/g,'');
+  s=s.replace(/(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/g,(m,t,c)=>hold('<code>'+esc(c.trim())+'</code>'));
+  s=esc(s);
+  s=s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^)]*?&quot;)?\)/g,(m,alt,url)=>{
+    const u=allowImg?safeUrl(url,true):null;
+    return hold(u?'<img src="'+esc(u)+'" alt="'+alt+'" loading="lazy" referrerpolicy="no-referrer">'
+      :'<span class="blocked" title="Remote images are off or the URL is not https">[Image not loaded'+(alt?': '+alt:'')+']</span>');
+  });
+  s=s.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;[^)]*?&quot;)?\)/g,(m,text,url)=>{
+    const u=safeUrl(url,false);const t=emph(text);
+    return hold(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer nofollow">'+t+'</a>'
+      :'<span class="blocked" title="Link blocked: only http, https, mailto and # links are allowed">'+t+'</span>');
+  });
+  s=emph(s).replace(/ {2,}\n/g,'<br>');
+  while(/\u0000\d+\u0000/.test(s))s=s.replace(/\u0000(\d+)\u0000/g,(m,i)=>store[i]);
+  return s;
+}
+const ind=s=>s.match(/^\s*/)[0].length;
+const MK=/^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
+const isList=l=>/^\s*([-*+]|\d{1,9}[.)])\s+\S/.test(l);
+const isHr=l=>/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(l);
+const isStart=l=>/^\s{0,3}(```|~~~)/.test(l)||/^\s{0,3}#{1,6}\s/.test(l)||/^\s{0,3}>/.test(l)||isHr(l)||isList(l);
+function list(lines,i,out,img){
+  const first=lines[i].match(MK);const base=first[1].length;
+  const ordered=/\d/.test(first[2]);const start=parseInt(first[2],10);
+  const items=[];
+  while(i<lines.length){
+    const l=lines[i];const m=l.match(MK);
+    if(m&&m[1].length<=base){
+      if(/\d/.test(m[2])!==ordered)break;
+      items.push({w:m[1].length+m[2].length+1,lines:[m[3]]});i++;continue;
+    }
+    if(!l.trim()){
+      let j=i;while(j<lines.length&&!lines[j].trim())j++;
+      const n=lines[j];
+      const sib=n!==undefined&&MK.test(n)&&n.match(MK)[1].length<=base&&/\d/.test(n.match(MK)[2])===ordered;
+      if(n!==undefined&&(ind(n)>base||sib)){items[items.length-1].lines.push('');i++;continue}
+      break;
+    }
+    const it=items[items.length-1];
+    if(ind(l)>base){it.lines.push(l.slice(Math.min(ind(l),it.w)));i++;continue}
+    if(lines[i-1].trim()&&!isStart(l)){it.lines.push(l);i++;continue}
+    break;
+  }
+  const tag=ordered?'ol':'ul';
+  let h='<'+tag+(ordered&&start!==1?' start="'+start+'"':'')+'>';
+  for(const it of items){
+    let inner=blocks(it.lines,img).replace(/^<p>([\s\S]*?)<\/p>/,'$1');
+    h+='<li>'+inner+'</li>';
+  }
+  out.push(h+'</'+tag+'>');
+  return i;
+}
+function blocks(lines,img){
+  const out=[];let i=0;
+  while(i<lines.length){
+    const l=lines[i];let m;
+    if(!l.trim()){i++;continue}
+    if(m=l.match(/^\s{0,3}(```|~~~)\s*([\w+-]*)/)){
+      const f=m[1],code=[];i++;
+      while(i<lines.length&&!lines[i].trim().startsWith(f)){code.push(lines[i]);i++}
+      i++;
+      out.push('<pre><code'+(m[2]?' class="lang-'+esc(m[2])+'"':'')+'>'+esc(code.join('\n'))+'</code></pre>');continue;
+    }
+    if(m=l.match(/^\s{0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/)){
+      out.push('<h'+m[1].length+'>'+inline(m[2],img)+'</h'+m[1].length+'>');i++;continue;
+    }
+    if(isHr(l)){out.push('<hr>');i++;continue}
+    if(/^\s{0,3}>/.test(l)){
+      const q=[];
+      while(i<lines.length&&/^\s{0,3}>/.test(lines[i])){q.push(lines[i].replace(/^\s{0,3}> ?/,''));i++}
+      out.push('<blockquote>'+blocks(q,img)+'</blockquote>');continue;
+    }
+    if(isList(l)){i=list(lines,i,out,img);continue}
+    const p=[];
+    while(i<lines.length&&lines[i].trim()&&(p.length===0||!isStart(lines[i]))){p.push(lines[i].replace(/^\s+/,''));i++}
+    out.push('<p>'+inline(p.join('\n'),img)+'</p>');
+  }
+  return out.join('\n');
+}
+const src=$('#src'),prev=$('#prev'),imgBox=$('#img');
+function render(){
+  const t=src.value.replace(/\r\n?/g,'\n');
+  prev.innerHTML=t.trim()?blocks(t.split('\n'),imgBox.checked):'<p class="empty">Nothing to preview yet. Type some Markdown or load the example.</p>';
+}
+const EXAMPLE=[
+'# Markdown previewer','',
+'Write **bold**, *italic*, ~~strikethrough~~ and `inline code`.','',
+'## Lists','',
+'- Headings, lists, links and code',
+'- Nested items work too',
+'  - Like this one',
+'  - And this one','',
+'1. First step',
+'2. Second step',
+'3. Third step','',
+'## Links and images','',
+'A safe link: [Anthropic](https://www.anthropic.com).','',
+'An unsafe link is blocked: [Click me](javascript:alert(1)).','',
+'Remote images are off by default: ![A sample image](https://example.com/sample.png)','',
+'## Code','',
+'```js',
+'function greet(name) {',
+'  return `Hello, ${name}!`;',
+'}',
+'```','',
+'## Quote','',
+'> Markdown is intended to be as easy-to-read and easy-to-write as is feasible.',
+'>',
+'> A second paragraph inside the quote.','',
+'## Raw HTML is shown as text','',
+'<script>alert("not run")</script> and <b>not bold</b>','',
+'---'
+].join('\n');
+src.addEventListener('input',render);imgBox.addEventListener('change',render);
+$('#ex').onclick=()=>{src.value=EXAMPLE;render();src.focus()};
+$('#clr').onclick=()=>{src.value='';render();src.focus()};
+src.value=EXAMPLE;render();
+</script></body></html>

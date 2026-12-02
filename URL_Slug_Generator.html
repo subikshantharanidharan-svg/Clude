@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>URL Slug Generator</title>
+<style>
+  :root {
+    --bg: #eef2ec;
+    --panel: #fbfcf9;
+    --ink: #1f2d24;
+    --muted: #5c6c60;
+    --line: #c9d4c8;
+    --accent: #2c6e49;
+    --accent-ink: #fff;
+    --mark: #f2c14e;
+    --warn: #8a4b0f;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121a15; --panel: #1a251e; --ink: #e4eee6; --muted: #9db0a2;
+      --line: #2e4034; --accent: #6fcf97; --accent-ink: #0b1a11;
+      --mark: #e0a526; --warn: #f0b36a;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif; line-height: 1.5; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .lede { margin: 0 0 24px; color: var(--muted); }
+  label.l { display: block; font-weight: 600; font-size: 0.92rem; margin-bottom: 6px; }
+  input[type=text] {
+    width: 100%; font: inherit; font-size: 1.05rem; color: var(--ink); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+  }
+  input:focus-visible, button:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+  .out { margin-top: 22px; }
+  .slugrow { display: flex; gap: 10px; align-items: stretch; }
+  .slug {
+    flex: 1; min-width: 0; min-height: 46px; display: flex; align-items: center;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 1.05rem;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px;
+    overflow-wrap: anywhere;
+  }
+  .slug.empty { color: var(--muted); font-family: inherit; font-size: 0.95rem; }
+  button { font: inherit; font-size: 0.95rem; font-weight: 600; cursor: pointer; border-radius: 8px;
+    border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); padding: 0 18px; }
+  button:hover { filter: brightness(1.08); }
+  .url { margin: 10px 0 0; color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+  .url b { color: var(--ink); font-weight: 600; }
+  .removed { margin: 10px 0 0; font-size: 0.92rem; min-height: 1.4em; color: var(--muted); }
+  .removed .chars { color: var(--warn); font-weight: 600; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .notes { margin-top: 28px; padding: 18px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+  .notes h2 { font-size: 1.1rem; margin: 0 0 8px; }
+  .notes ul { padding-left: 20px; margin: 0; }
+  .notes li { font-size: 0.93rem; margin: 5px 0; }
+  .notes code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>URL Slug Generator</h1>
+  <p class="lede">Type a title and get a clean, URL-friendly slug. It updates as you type, and nothing leaves your browser.</p>
+
+  <label class="l" for="title">Title</label>
+  <input type="text" id="title" autocomplete="off" spellcheck="false" placeholder="Crème brûlée: 10 Tips &amp; Tricks!">
+
+  <section class="out" aria-label="Result">
+    <label class="l" for="copy">Slug</label>
+    <div class="slugrow">
+      <div class="slug empty" id="slug" aria-live="polite">Your slug appears here.</div>
+      <button type="button" id="copy">Copy slug</button>
+    </div>
+    <p class="url" id="url"></p>
+    <p class="removed" id="removed"></p>
+  </section>
+
+  <section class="notes" aria-labelledby="nt">
+    <h2 id="nt">How characters are handled</h2>
+    <ul>
+      <li>Letters are lowercased, and leading and trailing whitespace is trimmed.</li>
+      <li>Spaces, tabs and underscores become hyphens. Repeated hyphens collapse into one, and hyphens at the start or end are dropped.</li>
+      <li>Common accented Latin letters are converted to plain ones: <code>é</code> to <code>e</code>, <code>ñ</code> to <code>n</code>, <code>ü</code> to <code>u</code>. Some special letters expand: <code>ß</code> to <code>ss</code>, <code>æ</code> to <code>ae</code>, <code>œ</code> to <code>oe</code>, <code>ø</code> to <code>o</code>, <code>þ</code> to <code>th</code>.</li>
+      <li>Apostrophes are removed without leaving a gap, so “don’t” becomes <code>dont</code>.</li>
+      <li>Other punctuation and symbols (such as <code>! ? &amp; # % . , : ; / @</code>) are removed. If they sat between words, the spaces around them still produce a single hyphen.</li>
+      <li>Only <code>a–z</code>, <code>0–9</code> and hyphens are kept. Characters from other writing systems (Greek, Cyrillic, Chinese, Arabic and so on) and emoji are removed, so a title written entirely in them gives an empty slug.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var title = $("title"), slugEl = $("slug");
+  var SPECIAL = { "\u00df": "ss", "\u00e6": "ae", "\u0153": "oe", "\u00f8": "o", "\u00f0": "d",
+    "\u00fe": "th", "\u0111": "d", "\u0142": "l", "\u0131": "i", "\u0127": "h" };
+  var current = "";
+
+  function makeSlug(input) {
+    var removed = {}, out = "";
+    var s = input.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    s = s.toLowerCase();
+    for (var ch of s) {
+      if (SPECIAL[ch]) out += SPECIAL[ch];
+      else if (/[a-z0-9-]/.test(ch)) out += ch;
+      else if (/[\s_]/.test(ch)) out += "-";
+      else if (ch === "'" || ch === "\u2019" || ch === "\u2018") continue;
+      else removed[ch] = true;
+    }
+    out = out.replace(/-{2,}/g, "-").replace(/^-+|-+$/g, "");
+    return { slug: out, removed: Object.keys(removed) };
+  }
+
+  function update() {
+    var r = makeSlug(title.value);
+    current = r.slug;
+    if (!title.value.trim()) {
+      slugEl.textContent = "Your slug appears here."; slugEl.className = "slug empty";
+      $("url").textContent = ""; $("removed").textContent = "";
+      return;
+    }
+    if (!r.slug) {
+      slugEl.textContent = "Nothing left after cleaning. Try adding letters or numbers (a–z, 0–9).";
+      slugEl.className = "slug empty";
+      $("url").textContent = "";
+    } else {
+      slugEl.textContent = r.slug; slugEl.className = "slug";
+      var u = $("url"); u.textContent = "Example: example.com/blog/";
+      var b = document.createElement("b"); b.textContent = r.slug; u.appendChild(b);
+    }
+    var rm = $("removed");
+    rm.textContent = "";
+    if (r.removed.length) {
+      rm.appendChild(document.createTextNode("Removed characters: "));
+      var c = document.createElement("span"); c.className = "chars";
+      c.textContent = r.removed.join(" "); rm.appendChild(c);
+    }
+  }
+
+  $("copy").addEventListener("click", function () {
+    var btn = this;
+    function flash(m) { btn.textContent = m; setTimeout(function () { btn.textContent = "Copy slug"; }, 1500); }
+    if (!current) { flash("Nothing to copy"); return; }
+    function fallback() {
+      var t = document.createElement("textarea"); t.value = current;
+      document.body.appendChild(t); t.select();
+      var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(t); flash(ok ? "Copied" : "Copy failed");
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(current).then(function () { flash("Copied"); }, fallback);
+    } else fallback();
+  });
+
+  title.addEventListener("input", update);
+  update();
+})();
+</script>
+</body>
+</html>

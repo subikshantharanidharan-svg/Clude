@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QR Code Generator</title><style>:root{--bg:#fff;--fg:#1c1c1c;--mu:#666;--bd:#d4d4d8;--ac:#2563eb;--cd:#f6f6f8}@media(prefers-color-scheme:dark){:root{--bg:#18181b;--fg:#eee;--mu:#a1a1aa;--bd:#3f3f46;--ac:#60a5fa;--cd:#232327}}*{box-sizing:border-box}body{font:15px/1.5 system-ui,sans-serif;max-width:800px;margin:0 auto;padding:1.5rem 1rem 3rem;background:var(--bg);color:var(--fg)}h1{font-size:1.4rem}label{display:block;font-size:.85rem;color:var(--mu);margin:.6rem 0 .2rem}input,select,textarea,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:.4rem .6rem}input,select,textarea{width:100%}button{cursor:pointer}button.p{background:var(--ac);color:#fff;border-color:var(--ac)}.row{display:flex;gap:.6rem;flex-wrap:wrap}.row>*{flex:1;min-width:120px}.card{background:var(--cd);border:1px solid var(--bd);border-radius:8px;padding:1rem;margin:1rem 0}.err{color:#dc2626}.warn{color:#b45309}.mu{color:var(--mu);font-size:.85rem}table{border-collapse:collapse;width:100%}td,th{padding:.3rem;text-align:left;vertical-align:middle}img,canvas{max-width:100%}</style></head><body><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<h1>QR Code Generator</h1>
+<p class="mu">Codes are generated locally in your browser using the qrcode-generator library. No text is sent to any QR service.</p>
+<label for="t">Text or URL</label><textarea id="t" rows="3" placeholder="https://example.com"></textarea>
+<div class="row"><div><label for="s">Image size (px, 100–2000)</label><input id="s" type="number" min="100" max="2000" value="300"></div>
+<div><label for="e">Error correction</label><select id="e"><option value="L">L – about 7%</option><option value="M" selected>M – about 15%</option><option value="Q">Q – about 25%</option><option value="H">H – about 30%</option></select></div></div>
+<p id="msg" class="err"></p>
+<div class="card" id="out" hidden><canvas id="c"></canvas><p><button class="p" id="dl" type="button">Download PNG</button></p><p class="mu" id="info"></p></div>
+<p class="mu">Higher error correction tolerates more damage but reduces how much data fits.</p>
+<script>
+const $=id=>document.getElementById(id);
+function gen(){const m=$('msg');m.textContent='';$('out').hidden=true;const t=$('t').value;if(!t)return;
+ if(typeof qrcode==='undefined'){m.textContent='The QR library failed to load (it is fetched from cdnjs.cloudflare.com). Check your connection and reload.';return}
+ let size=Math.round(+$('s').value);if(!(size>=100&&size<=2000)){m.textContent='Size must be between 100 and 2000 px.';return}
+ qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];
+ let q;try{q=qrcode(0,$('e').value);q.addData(t);q.make()}catch(err){
+  m.textContent='This input is too long for a QR code at error-correction level '+$('e').value+' (max about '+({L:2953,M:2331,Q:1663,H:1273}[$('e').value])+' bytes). Shorten the text or choose a lower level.';return}
+ const n=q.getModuleCount(),quiet=4,total=n+quiet*2,px=Math.max(1,Math.floor(size/total)),dim=px*total;
+ const c=$('c');c.width=c.height=dim;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,dim,dim);x.fillStyle='#000';
+ for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+quiet)*px,(r+quiet)*px,px,px);
+ $('info').textContent='Version '+q.typeNumber+' · '+n+'×'+n+' modules · output '+dim+'×'+dim+' px (rounded so modules stay crisp)';$('out').hidden=false}
+['t','s','e'].forEach(id=>$(id).addEventListener('input',gen));
+$('dl').onclick=()=>$('c').toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='qrcode.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+</script></body></html>
